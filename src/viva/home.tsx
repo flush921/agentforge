@@ -16,10 +16,23 @@ import {
   Bookmark,
   Library,
   PanelTop,
+  ArchiveRestore,
   ChevronDown,
 } from 'lucide-react'
 import { examples, judges, type Example, type Summary } from '@/defense/core'
-import { useViva, To, Modal, Face, Empty, Avatar, fmt, Segments, IconButton } from './shared'
+import {
+  useViva,
+  To,
+  Modal,
+  Face,
+  Empty,
+  Avatar,
+  fmt,
+  Segments,
+  IconButton,
+  Confirm,
+  go,
+} from './shared'
 import { useActions } from './import'
 import { pathFor } from './client'
 function MeetPanel({ id }: { id: number }) {
@@ -198,7 +211,7 @@ function ProjectCard({ p }: { p: Summary }) {
         </span>
         <span>
           <PanelTop size={15} />
-          {p.solved} / {p.count} 已回应完毕
+          已处理 {p.solved} / {p.count} 题
         </span>
       </div>
       <div className="row apart">
@@ -246,7 +259,9 @@ export function Home() {
 }
 export function Projects() {
   const {
-    state: { actor, projects },
+    state: { actor, projects, archived },
+    run,
+    show,
     busy,
     refresh,
   } = useViva()
@@ -345,6 +360,50 @@ export function Projects() {
           刷新列表
         </button>
       </div>
+      {!!archived?.length && (
+        <details className="card padded more archive-list">
+          <summary>我的归档 · {archived.length}</summary>
+          {archived.map((item) => (
+            <div key={item.id} className="row">
+              <div className="flex1">
+                <h4 className="clip">{item.title}</h4>
+                <small>
+                  {item.members} 人 · {fmt(item.at, true)} 归档
+                </small>
+              </div>
+              <button
+                className="btn small"
+                disabled={busy}
+                onClick={() =>
+                  show(
+                    <Confirm
+                      title="恢复这个项目？"
+                      yes="恢复项目"
+                      perform={async () => {
+                        const s = await run({
+                          op: 'restore',
+                          pid: item.id,
+                          archivedVersion: item.version,
+                        })
+                        if (s?.project) {
+                          go(pathFor(s.project.id))
+                          return true
+                        }
+                      }}
+                    >
+                      恢复「{item.title}」后，原有 {item.members}{' '}
+                      位成员都能再次访问项目。原邀请码、公开摘要和广场留言不会恢复。
+                    </Confirm>,
+                  )
+                }
+              >
+                <ArchiveRestore size={16} />
+                恢复
+              </button>
+            </div>
+          ))}
+        </details>
+      )}
     </>
   )
 }

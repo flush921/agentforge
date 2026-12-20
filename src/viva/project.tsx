@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   ChartNoAxesCombined,
   Archive,
+  CopyPlus,
   ChevronRight,
   RefreshCw,
   Users,
@@ -98,8 +99,8 @@ export function ProjectPage() {
           }
         }}
       >
-        归档后，所有成员将无法访问「{p.title}
-        」，公开的摘要和相关留言也会一并撤回。请先将需要的记录导出。
+        归档后，所有成员将暂时无法访问「{p.title}
+        」。你可以从项目空间恢复原成员和项目记录。公开摘要、广场留言与尚未使用的邀请码会被清除，无法恢复。
       </Confirm>,
     )
   return (
@@ -133,6 +134,31 @@ export function ProjectPage() {
             {p.members.length}
           </a>
           <IconButton icon={RefreshCw} label="刷新团队进度" disabled={busy} onClick={refresh} />
+          {p.sample && (
+            <IconButton
+              icon={CopyPlus}
+              label="用原始案例新开一轮练习"
+              disabled={busy}
+              onClick={() => {
+                const sample = p.sample!
+                show(
+                  <Confirm
+                    title="重新体验原始案例？"
+                    yes="新开一轮"
+                    perform={async () => {
+                      const s = await run({ op: 'example', sample, fresh: true })
+                      if (s?.project) {
+                        go(pathFor(s.project.id, 'room'))
+                        return true
+                      }
+                    }}
+                  >
+                    将使用原始材料新建一份个人练习，保留当前项目的回答与改动。新练习不会复制成员、任务或后续上传的文件。
+                  </Confirm>,
+                )
+              }}
+            />
+          )}
           {mine && <IconButton icon={Archive} label="归档项目" onClick={archive} />}
         </div>
       </div>

@@ -35,6 +35,7 @@ import {
   transaction,
   save,
   archive,
+  restore,
   personChange,
   publish,
   invite,
@@ -134,6 +135,7 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
       break
     case 'archive':
       ownerOf(a, p)
+      record(p, a, '归档项目', '暂时关闭访问，撤回公开摘要和邀请。')
       effect = () => archive(db, p, a)
       break
     case 'add': {
@@ -368,9 +370,13 @@ export async function execute(
       db.prepare('UPDATE people SET name=? WHERE id=?').run(cmd.name, actor.id)
       actor.name = cmd.name
       break
+    case 'restore':
+      pid = restore(db, actor, cmd.pid, cmd.archivedVersion, now)
+      notice = '已恢复项目与原成员权限。'
+      break
     case 'example':
     case 'create': {
-      if (cmd.op === 'example') {
+      if (cmd.op === 'example' && !cmd.fresh) {
         const existing = db
           .prepare(
             "SELECT id FROM projects WHERE author=? AND archived=0 AND json_extract(body,'$.sample')=? ORDER BY updated DESC LIMIT 1",
@@ -401,6 +407,14 @@ export async function execute(
               activity: [],
               trace: [],
             }
+      if (cmd.op === 'example' && cmd.fresh) {
+        const copies = db
+          .prepare(
+            "SELECT COUNT(*) AS n FROM projects WHERE author=? AND json_extract(body,'$.sample')=?",
+          )
+          .get(actor.id, cmd.sample)!
+        if (Number(copies.n) > 0) p.title += ' · 练习 ' + (Number(copies.n) + 1)
+      }
       validateDocs(p.documents)
       if (p.documents.length) await run(p, '', { ...rt, client: undefined })
       record(p, actor, cmd.op === 'example' ? '开启案例' : '创建项目', p.title)

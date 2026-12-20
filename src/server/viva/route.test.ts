@@ -17,7 +17,11 @@ let database: DB
 beforeEach(() => {
   database = openDatabase(':memory:')
   vi.mocked(getDb).mockReturnValue(database)
-  vi.mocked(getEnv).mockReturnValue({ LLM_MODE: 'mock', LLM_MODEL: 'offline', ACCESS_CODE: undefined })
+  vi.mocked(getEnv).mockReturnValue({
+    LLM_MODE: 'mock',
+    LLM_MODEL: 'offline',
+    ACCESS_CODE: undefined,
+  })
   resetRateLimitForTests()
 })
 afterEach(() => {

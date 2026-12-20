@@ -564,3 +564,15 @@
     font-size: 31px;
   }
 }
+
+.archive-list {
+  margin-top: 25px;
+}
+.archive-list > .row {
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+  margin-top: 14px;
+}
+.archive-list > .row h4 {
+  margin: 0 0 4px;
+}

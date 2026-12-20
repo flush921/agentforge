@@ -253,6 +253,7 @@ export type Post = {
 export type Snapshot = {
   actor: Actor
   projects: Summary[]
+  archived?: { id: string; title: string; version: number; at: number; members: number }[]
   posts: Post[]
   recent: (Omit<Answer, 'proofs' | 'body' | 'note' | 'basis' | 'follow' | 'refs' | 'revision'> & {
     project: string
@@ -289,7 +290,8 @@ export const commandSchema = z.discriminatedUnion('op', [
   z.object({ op: z.literal('logout') }),
   z.object({ op: z.literal('rename'), name: name.max(20) }),
   z.object({ op: z.literal('create'), ...props, docs: z.array(documentInput).max(MAX_DOCS) }),
-  z.object({ op: z.literal('example'), sample: exampleSchema }),
+  z.object({ op: z.literal('example'), sample: exampleSchema, fresh: z.boolean().optional() }),
+  z.object({ op: z.literal('restore'), pid: id, archivedVersion: z.number().int().positive() }),
   z.object({ op: z.literal('edit'), ...mut, ...props }),
   z.object({ op: z.literal('archive'), ...mut }),
   z.object({

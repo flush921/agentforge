@@ -151,12 +151,15 @@ export function getProject(db: DB, a: Actor, pid: string): Project {
   if (!r) throw new VivaError('项目不存在或尚未加入。', 404)
   return JSON.parse(String(r.body))
 }
-export function insertProject(db: DB, p: Project) {
+function roomForProject(db: DB, author: string) {
   const cap = db
     .prepare('SELECT count(*) AS n FROM projects WHERE author=? AND archived=0')
-    .get(p.creator)!
+    .get(author)!
   if (Number(cap.n) >= 40) throw new VivaError('最多保留 40 个使用中的项目。请先整理项目。')
+}
+export function insertProject(db: DB, p: Project) {
   transaction(db, () => {
+    roomForProject(db, p.creator)
     db.prepare('INSERT INTO projects(id,author,updated,version,body) VALUES(?,?,?,?,?)').run(
       p.id,
       p.creator,
@@ -232,6 +235,27 @@ export function archive(db: DB, p: Project, a: Actor) {
   if (post) cleanPost(db, String(post.id))
   db.prepare('DELETE FROM invites WHERE pid=?').run(p.id)
   db.prepare('UPDATE projects SET archived=1 WHERE id=?').run(p.id)
+}
+export function restore(db: DB, actor: Actor, id: string, version: number, now: number) {
+  return transaction(db, () => {
+    roomForProject(db, actor.id)
+    const row = db
+      .prepare(
+        'UPDATE projects SET archived=0 WHERE author=? AND id=? AND archived=1 AND version=?',
+      )
+      .run(actor.id, id, version)
+    if (!row.changes) throw new VivaError('未找到你创建的这份归档，请刷新列表。', 404)
+    const p = getProject(db, actor, id)
+    p.activity.unshift({
+      at: now,
+      by: actor.name,
+      event: '恢复项目',
+      detail: '恢复原有成员权限，公开摘要保持撤回。',
+    })
+    p.activity = p.activity.slice(0, 150)
+    save(db, p, actor, now)
+    return id
+  })
 }
 export function publish(db: DB, p: Project, a: Actor, title: string, text: string, now: number) {
   mustAccount(a)
@@ -316,8 +340,13 @@ export function snapshot(
   db: DB,
   a: Actor,
   pid?: string,
-): Pick<Snapshot, 'projects' | 'recent' | 'project' | 'posts' | 'actor'> {
+): Pick<Snapshot, 'projects' | 'recent' | 'project' | 'posts' | 'actor' | 'archived'> {
   const projects: Summary[] = []
+  const archived = db
+    .prepare(
+      "SELECT p.id,p.updated AS at,p.version,json_extract(p.body,'$.title') AS title,(SELECT COUNT(*) FROM members WHERE pid=p.id) AS members FROM projects p WHERE p.author=? AND p.archived=1 ORDER BY p.updated DESC",
+    )
+    .all(a.id) as NonNullable<Snapshot['archived']>
   let project: SessionProject | undefined
   const recent: Snapshot['recent'] = []
   const list = db
@@ -382,6 +411,7 @@ export function snapshot(
   if (pid && !project) throw new VivaError('找不到这个项目，请确认当前账号已加入。', 404)
   return {
     projects,
+    archived,
     project,
     posts: board(db, a),
     actor: a,

@@ -350,3 +350,60 @@ describe('换版复查与关联保留', () => {
     expect(JSON.stringify(a.p)).not.toContain('fakeCredentialForTestOnly')
   })
 })
+
+describe('案例新练习与可恢复的归档', () => {
+  it('多次进入默认同一份，主动新开时保留旧回答且使用原始材料', async () => {
+    const a = await setup()
+    await a.run({ op: 'example', sample: 'forge' })
+    const id = a.p.id
+    await a.run({ op: 'remove', ...a.fields, doc: 'experiments' })
+    await a.run({ op: 'example', sample: 'forge' })
+    expect(a.p.id).toBe(id)
+    await a.run({ op: 'example', sample: 'forge', fresh: true })
+    expect(a.s.projects).toHaveLength(2)
+    expect(a.p.id).not.toBe(id)
+    expect(a.p.title).toContain('练习 2')
+    expect(a.p.documents.some((d) => d.id === 'experiments')).toBe(true)
+    expect(a.p.answers).toEqual([])
+    await a.run({ op: 'open', pid: id })
+    expect(a.p.documents.some((d) => d.id === 'experiments')).toBe(false)
+  })
+  it('仅创建者可查看并恢复归档，旧成员权限恢复，已撤回摘要、邀请码和旧版写入不复活', async () => {
+    const a = await setup(),
+      b = await setup(),
+      c = await setup()
+    for (const [i, x] of [a, b, c].entries()) {
+      await x.run({
+        op: 'register',
+        handle: 'archive' + i,
+        name: '演练' + i,
+        password: 'archivetestlocal',
+      })
+    }
+    await a.run({ op: 'example', sample: 'voice' })
+    const pid = a.p.id
+    await b.run({ op: 'join', code: (await a.run({ op: 'invite', ...a.fields })).invite! })
+    await a.run({ op: 'open', pid })
+    await a.run({ op: 'share', ...a.fields, title: '测试归档', description: '一段公开说明' })
+    const code = (await a.run({ op: 'invite', ...a.fields })).invite!
+    const stale = a.fields
+    await a.run({ op: 'archive', ...a.fields })
+    const archivedVersion = a.s.archived![0]!.version
+    await b.run({ op: 'open' })
+    expect(b.s.projects).toHaveLength(0)
+    expect(b.s.archived).toEqual([])
+    await expect(b.run({ op: 'restore', pid, archivedVersion })).rejects.toMatchObject({
+      status: 404,
+    })
+    await a.run({ op: 'restore', pid, archivedVersion })
+    expect(a.p.members).toHaveLength(2)
+    expect(a.s.archived).toEqual([])
+    expect(a.s.posts.some((x) => x.title === '测试归档')).toBe(false)
+    await b.run({ op: 'open', pid })
+    await expect(c.run({ op: 'join', code })).rejects.toThrow('无效')
+    await expect(a.run({ op: 'archive', ...stale })).rejects.toMatchObject({ status: 409 })
+    await expect(a.run({ op: 'restore', pid, archivedVersion })).rejects.toMatchObject({
+      status: 404,
+    })
+  })
+})
