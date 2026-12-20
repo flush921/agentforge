@@ -1,33 +1,18 @@
 import type { Metadata } from 'next'
-import { AccessGate } from '@/components/site/AccessGate'
-import { TourOverlay } from '@/components/tour/TourOverlay'
-import { SiteBackdrop } from '@/components/visual/SiteBackdrop'
-import { DEFAULT_THEME, THEME_BOOT_SCRIPT } from '@/lib/visual/theme'
-import './globals.css'
+import './wenbian.css'
+import '@/viva/home.css'
+import '@/viva/project.css'
+import '@/viva/room.css'
+import '@/viva/team.css'
 
 export const metadata: Metadata = {
-  title: 'AgentForge｜生成 Agent 的 Agent',
-  description: '一句话生成你的专属 Agent，按任务难度自动编排子 Agent 协作。',
+  title: '问辩 · AI 项目预答辩',
+  description: '导入项目材料，在三位模拟评委的追问中核查数据、练习答辩、协作改进。',
 }
-
-export default function RootLayout({ children }: LayoutProps<'/'>) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    // 服务端先输出默认风格，首屏脚本在 hydration 前按记忆或 ?theme= 改写 data-theme，属性不一致是预期行为。
-    <html
-      lang="zh-CN"
-      data-theme={DEFAULT_THEME}
-      className="dark h-full antialiased"
-      suppressHydrationWarning
-    >
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
-      </head>
-      <body className="min-h-full">
-        <SiteBackdrop />
-        {children}
-        <TourOverlay />
-        <AccessGate />
-      </body>
+    <html lang="zh-CN">
+      <body>{children}</body>
     </html>
   )
 }

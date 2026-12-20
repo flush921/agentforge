@@ -230,15 +230,32 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
     case 'taskEdit': {
       const t = p.tasks.find((t) => t.id === cmd.task)
       if (!t) throw new VivaError('任务不存在。')
+      if (!cmd.note && !cmd.owner && !cmd.state) throw new VivaError('请选择需要更新的内容。')
       if (cmd.owner) {
+        if (t.state !== 'todo' || cmd.state) throw new VivaError('请先重新打开任务，再调整负责人。')
         assertMember(cmd.owner)
         t.owner = cmd.owner
       }
       if (cmd.state) {
+        if (cmd.state === 'verify') {
+          if (t.state !== 'todo') throw new VivaError('仅待办任务可以提交复核。')
+          if (t.owner !== a.id) throw new VivaError('请由负责人提交复核。', 403)
+          t.submitted = { by: a.id, name: a.name, at: now }
+        }
         if (cmd.state === 'done' && t.state !== 'verify')
           throw new VivaError('先提交复核再确认完成。')
-        if (cmd.state === 'done' && roster.length > 1 && t.owner === a.id)
+        if (
+          cmd.state === 'done' &&
+          roster.length > 1 &&
+          (t.owner === a.id || t.submitted?.by === a.id)
+        )
           throw new VivaError('请让另一位队友完成复核。')
+        if (cmd.state === 'done')
+          t.verified = { by: a.id, name: a.name, at: now, solo: roster.length === 1 }
+        if (cmd.state === 'todo') {
+          t.verified = undefined
+          t.submitted = undefined
+        }
         t.state = cmd.state
       }
       if (cmd.note) {

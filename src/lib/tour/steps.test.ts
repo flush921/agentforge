@@ -80,10 +80,10 @@ describe('新手教程步骤', () => {
 
 describe('演示回放的数据', () => {
   const recorded = parseDemoRun(
-    JSON.parse(readFileSync(resolve(process.cwd(), 'public/demo-run.json'), 'utf8')),
+    JSON.parse(readFileSync(resolve(process.cwd(), 'src/lib/tour/demo-run.fixture.json'), 'utf8')),
   )
 
-  it('public/demo-run.json 是一次正常完成的真实运行，能通过校验', () => {
+  it('src/lib/tour/demo-run.fixture.json 是一次正常完成的真实运行，能通过校验', () => {
     expect(recorded).toBeDefined()
     expect(recorded?.recorded).toBe(true)
     expect(recorded?.recordedOn).toMatch(/^\d{4}-\d{2}-\d{2}$/)
@@ -131,7 +131,7 @@ describe('演示回放的数据', () => {
 
   it('格式不对、没跑完或没有事件的记录不采用', () => {
     const raw: unknown = JSON.parse(
-      readFileSync(resolve(process.cwd(), 'public/demo-run.json'), 'utf8'),
+      readFileSync(resolve(process.cwd(), 'src/lib/tour/demo-run.fixture.json'), 'utf8'),
     )
     expect(parseDemoRun(undefined)).toBeUndefined()
     expect(parseDemoRun({ task: '只有任务' })).toBeUndefined()

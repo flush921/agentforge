@@ -1,0 +1,302 @@
+'use client'
+import {
+  useState,
+  useRef,
+  useCallback,
+  useEffect,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react'
+import {
+  CircleHelp,
+  LayoutGrid,
+  Folders,
+  LibraryBig,
+  ChartNoAxesCombined,
+  LoaderCircle,
+  RefreshCw,
+  ChevronDown,
+} from 'lucide-react'
+import { type Snapshot, type Intent, type StageEvent, VivaError } from '@/defense/core'
+import {
+  Logo,
+  Avatar,
+  context,
+  useViva,
+  go,
+  IconButton,
+  Empty,
+  Notice,
+  type Message,
+} from './shared'
+import { initial, request, routeOf } from './client'
+import { Login, Help, Profile } from './account'
+import { Home, Projects } from './home'
+import { Community, Growth } from './community'
+import { ProjectPage } from './project'
+
+const mainLinks = [
+  ['home', '工作台', LayoutGrid],
+  ['projects', '项目空间', Folders],
+  ['community', '案例广场', LibraryBig],
+  ['growth', '成长记录', ChartNoAxesCombined],
+] as const
+function Header() {
+  const {
+    state: { actor },
+    show,
+    route,
+  } = useViva()
+  return (
+    <header className="topbar">
+      <div className="frame">
+        <Logo />
+        <nav aria-label="主导航">
+          {mainLinks.map(([id, title, Icon]) => (
+            <a
+              key={id}
+              href={'#/' + id}
+              aria-current={(route.pid ? 'projects' : route.section) === id ? 'page' : undefined}
+            >
+              <Icon size={17} />
+              {title}
+            </a>
+          ))}
+        </nav>
+        <div className="account">
+          <IconButton icon={CircleHelp} label="使用帮助" onClick={() => show(<Help />)} />
+          <span className="divider" />
+          {actor.guest ? (
+            <>
+              <button className="link login" onClick={() => show(<Login />)}>
+                登录
+              </button>
+              <button className="btn primary small" onClick={() => show(<Login register />)}>
+                注册
+              </button>
+            </>
+          ) : (
+            <button className="as-user" onClick={() => show(<Profile />)}>
+              <Avatar name={actor.name} />
+              <span className="clip">{actor.name}</span>
+              <ChevronDown size={14} />
+            </button>
+          )}
+        </div>
+      </div>
+    </header>
+  )
+}
+function subscribe(onChange: () => void) {
+  const handler = () => {
+    onChange()
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }
+  window.addEventListener('hashchange', handler)
+  return () => window.removeEventListener('hashchange', handler)
+}
+const readHash = () => window.location.hash
+const serverHash = () => ''
+export function Studio() {
+  const hash = useSyncExternalStore(subscribe, readHash, serverHash)
+  const route = routeOf(hash)
+  const [state, setState] = useState<Snapshot>(initial)
+  const [busy, setBusy] = useState(false)
+  const [failed, fail] = useState('')
+  const [notice, setNotice] = useState<Message>()
+  const [dialog, modal] = useState<ReactNode>(null)
+  const [stages, setStages] = useState<StageEvent[]>([])
+  const inFlight = useRef<AbortController | null>(null)
+  const latest = useRef(state)
+  const notify = useCallback((text?: string, error = false) => {
+    setNotice(text ? { body: text, type: error ? 'error' : 'ok' } : undefined)
+  }, [])
+  const show = useCallback((node: ReactNode) => {
+    modal(node)
+    if (node) setNotice(undefined)
+  }, [])
+  useEffect(() => {
+    if (!notice || notice.type === 'conflict') return
+    const timer = setTimeout(() => setNotice(undefined), notice.type === 'ok' ? 3500 : 9000)
+    return () => clearTimeout(timer)
+  }, [notice])
+  useEffect(() => {
+    const onNavigate = () => {
+      modal(null)
+      fail('')
+    }
+    window.addEventListener('hashchange', onNavigate)
+    return () => window.removeEventListener('hashchange', onNavigate)
+  }, [])
+  const run = useCallback(
+    async (cmd: Intent) => {
+      if (inFlight.current) return
+      const ctrl = new AbortController()
+      inFlight.current = ctrl
+      setBusy(true)
+      setNotice(undefined)
+      const live = 'live' in cmd && cmd.live
+      setStages(
+        live
+          ? [{ stage: cmd.op === 'review' ? '启动评审' : '核对答复', info: '与模型服务建立连接' }]
+          : [],
+      )
+      const watchdog = setTimeout(() => ctrl.abort('timeout'), live ? 165000 : 25000)
+      try {
+        const result = await request(cmd, latest.current, ctrl.signal, (step) =>
+          setStages((s) => [...s, step]),
+        )
+        if (ctrl.signal.aborted) return
+        latest.current = result
+        setState(result)
+        fail('')
+        if (result.notice) notify(result.notice)
+        return result
+      } catch (e) {
+        const msg = ctrl.signal.aborted
+          ? ctrl.signal.reason === 'timeout'
+            ? '等待时间过长，请刷新后核对保存状态。'
+            : '已取消本次操作。'
+          : e instanceof VivaError
+            ? e.message
+            : '无法连接问辩，请检查网络或本地服务后重试。'
+        if (cmd.op === 'open') fail(msg)
+        else
+          setNotice({
+            body: msg,
+            type:
+              e instanceof VivaError &&
+              e.status === 409 &&
+              'project' in latest.current &&
+              /队友|版本|已更新/.test(msg)
+                ? 'conflict'
+                : 'error',
+          })
+      } finally {
+        clearTimeout(watchdog)
+        inFlight.current = null
+        setBusy(false)
+        setStages([])
+      }
+    },
+    [notify],
+  )
+  const pid = route.pid
+  const refresh = useCallback(() => {
+    void run({ op: 'open', pid })
+  }, [pid, run])
+  useEffect(() => {
+    if (busy || failed) return
+    if (state.actor.id && (!pid || state.project?.id === pid)) return
+    let active = true
+    // 等到地址在水合后稳定，再建立访客会话。
+    queueMicrotask(() => {
+      if (active && pid === routeOf(readHash()).pid) refresh()
+    })
+    return () => {
+      active = false
+    }
+  }, [pid, busy, failed, refresh, state.actor.id, state.project?.id])
+  const ready = !pid || state.project?.id === pid
+  const screen = pid ? (
+    ready ? (
+      <ProjectPage key={pid} />
+    ) : (
+      <div className="working">
+        <LoaderCircle className="spin" />
+        正在打开项目…
+      </div>
+    )
+  ) : route.section === 'projects' ? (
+    <Projects />
+  ) : route.section === 'community' ? (
+    <Community />
+  ) : route.section === 'growth' ? (
+    <Growth />
+  ) : (
+    <Home />
+  )
+  return (
+    <context.Provider value={{ state, run, busy, show, notice, notify, refresh, route }}>
+      <Header />
+      {busy && <div className="loading-line" />}
+      <main className="frame main">
+        {failed && (!ready || !state.actor.id) ? (
+          <Empty title="暂时无法打开" desc={failed}>
+            <div className="row">
+              {pid && (
+                <button className="btn" onClick={() => go('home')}>
+                  返回工作台
+                </button>
+              )}
+              <button className="btn primary" disabled={busy} onClick={refresh}>
+                <RefreshCw size={16} />
+                重试
+              </button>
+            </div>
+          </Empty>
+        ) : (
+          <>
+            {failed && (
+              <div className="callout amber row">
+                {failed}
+                <button className="link" onClick={refresh}>
+                  重试
+                </button>
+              </div>
+            )}
+            {screen}
+          </>
+        )}
+      </main>
+      <footer className="frame footer">
+        <span>问辩 · AI 项目预答辩</span>
+        <span>AdAstra 团队</span>
+      </footer>
+      <Notice />
+      {dialog}
+      {stages.length > 0 && <Progress stages={stages} cancel={() => inFlight.current?.abort()} />}
+    </context.Provider>
+  )
+}
+function Progress({ stages, cancel }: { stages: StageEvent[]; cancel: () => void }) {
+  const modal = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = modal.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      className="modal progress"
+      ref={modal}
+      aria-label="模型评审进行中"
+      onCancel={(e) => {
+        e.preventDefault()
+        cancel()
+      }}
+    >
+      <div className="modal-top">
+        <h2 className="row">
+          <LoaderCircle size={21} className="spin" />
+          评审进行中
+        </h2>
+      </div>
+      <div className="modal-body">
+        <div className="timeline" aria-live="polite">
+          {stages.slice(-6).map((s, i) => (
+            <div key={i}>
+              <strong>{s.stage}</strong>
+              <p>{s.info}</p>
+            </div>
+          ))}
+        </div>
+        <div className="actions">
+          <button className="btn" onClick={cancel}>
+            取消评审
+          </button>
+        </div>
+      </div>
+    </dialog>
+  )
+}

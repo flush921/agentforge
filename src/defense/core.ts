@@ -141,6 +141,8 @@ export type Task = {
   state: 'todo' | 'verify' | 'done'
   at: number
   createdBy: string
+  submitted?: { by: string; name: string; at: number }
+  verified?: { by: string; name: string; at: number; solo: boolean }
   notes: { by: string; text: string; at: number }[]
   revision: number
 }

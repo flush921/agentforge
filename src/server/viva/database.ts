@@ -212,7 +212,14 @@ export function personChange(db: DB, p: Project, user: string, a: Actor) {
   const result = db.prepare('DELETE FROM members WHERE uid=? AND pid=?').run(user, p.id)
   if (!result.changes) throw new VivaError('找不到该成员。')
   db.prepare('DELETE FROM invites WHERE pid=?').run(p.id)
-  for (const t of p.tasks) if (t.owner === user) t.owner = a.id
+  for (const t of p.tasks)
+    if (t.owner === user) {
+      t.owner = a.id
+      if (t.state === 'verify') {
+        t.state = 'todo'
+        t.submitted = undefined
+      }
+    }
 }
 function cleanPost(db: DB, id: string) {
   db.prepare('DELETE FROM cases WHERE id=?').run(id)
@@ -295,15 +302,13 @@ export function board(db: DB, a: Actor): Post[] {
       ...item,
       stars: Number(r.n),
       saved: !!r.mine,
-      comments: comments
-        .all(item.id)
-        .map((c) => ({
-          id: String(c.id),
-          text: String(c.body),
-          name: String(c.name),
-          at: Number(c.at),
-          mine: c.uid === a.id,
-        })),
+      comments: comments.all(item.id).map((c) => ({
+        id: String(c.id),
+        text: String(c.body),
+        name: String(c.name),
+        at: Number(c.at),
+        mine: c.uid === a.id,
+      })),
     }
   })
 }

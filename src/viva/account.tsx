@@ -1,0 +1,260 @@
+import { useState } from 'react'
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  LogOut,
+  Files,
+  Mic,
+  Users,
+  ChartNoAxesCombined,
+  ShieldCheck,
+} from 'lucide-react'
+import { useViva, Field, Modal, IconButton, Avatar, go, Segments } from './shared'
+import { judges } from '@/defense/core'
+import { Face } from './shared'
+import { pathFor } from './client'
+
+export function Login({
+  register = false,
+  onDismiss,
+}: {
+  register?: boolean
+  onDismiss?: () => void
+}) {
+  const { state, show, run, busy, notify, route } = useViva()
+  const [mode, choose] = useState<'new' | 'login'>(register ? 'new' : 'login')
+  const [visible, see] = useState(false)
+  const join = mode === 'new'
+  const hasGuest = state.projects.length > 0
+  return (
+    <Modal title={join ? '创建问辩账号' : '登录问辩'} width={425} onClose={onDismiss}>
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const form = new FormData(e.currentTarget)
+          const login = {
+            handle: String(form.get('handle')).trim(),
+            password: String(form.get('password')),
+          }
+          if (join && login.password !== form.get('confirm'))
+            return notify('两次输入的密码不一致。', true)
+          const s = await run(
+            join
+              ? { op: 'register', ...login, name: String(form.get('name')) }
+              : { op: 'login', ...login },
+          )
+          if (s) {
+            if (onDismiss) onDismiss()
+            else show(null)
+            notify((join ? '已注册，' : '欢迎回来，') + s.actor.name)
+            if (route.pid && !join) go('projects')
+          }
+        }}
+      >
+        <Segments
+          label="账号操作"
+          items={[
+            ['login', '登录'],
+            ['new', '注册'],
+          ]}
+          value={mode}
+          choose={(v) => {
+            choose(v)
+            notify()
+          }}
+        />
+        {hasGuest && (
+          <div className={'callout ' + (join ? '' : 'amber')}>
+            {join
+              ? '当前访客的项目、答辩记录和收藏都会保留。'
+              : '登录已有账号后，当前访客的项目将无法继续访问。注册新账号可以保留它们。'}
+          </div>
+        )}
+        {join && (
+          <Field label="昵称">
+            <input
+              required
+              name="name"
+              maxLength={20}
+              placeholder="队友将看到这个名字"
+              autoComplete="nickname"
+            />
+          </Field>
+        )}
+        <Field label="账号" desc="3–28 位">
+          <input
+            required
+            name="handle"
+            minLength={3}
+            maxLength={28}
+            pattern="[a-zA-Z0-9_]{3,28}"
+            title="请输入 3 至 28 位字母、数字或下划线"
+            placeholder="英文字母、数字或下划线"
+            autoComplete="username"
+            autoCapitalize="none"
+          />
+        </Field>
+        <Field label="密码">
+          <span className="input-affix">
+            <input
+              required
+              type={visible ? 'text' : 'password'}
+              name="password"
+              minLength={8}
+              maxLength={100}
+              placeholder="至少 8 位"
+              autoComplete={join ? 'new-password' : 'current-password'}
+            />
+            <IconButton
+              label={visible ? '隐藏密码' : '显示密码'}
+              icon={visible ? EyeOff : Eye}
+              onClick={() => see(!visible)}
+            />
+          </span>
+        </Field>
+        {join && (
+          <Field label="确认密码">
+            <input
+              required
+              type={visible ? 'text' : 'password'}
+              name="confirm"
+              minLength={8}
+              maxLength={100}
+              placeholder="再次输入密码"
+              autoComplete="new-password"
+            />
+          </Field>
+        )}
+        <button className="btn primary" disabled={busy}>
+          {busy ? '正在处理…' : join ? '注册并进入' : '登录'}
+          <ArrowRight size={16} />
+        </button>
+        <p className="hint">账号仅在当前站点使用。演示环境请使用单独密码。</p>
+      </form>
+    </Modal>
+  )
+}
+export function Profile() {
+  const {
+    state: { actor },
+    run,
+    show,
+    busy,
+    notify,
+    route,
+  } = useViva()
+  return (
+    <Modal title="个人账号" width={400}>
+      <form
+        className="stack"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          if (
+            await run({ op: 'rename', name: String(new FormData(e.currentTarget).get('name')) })
+          ) {
+            show(null)
+            notify('昵称已更新')
+          }
+        }}
+      >
+        <div className="row">
+          <Avatar name={actor.name} size={48} />
+          <div>
+            <h3>{actor.name}</h3>
+            <p className="muted">@{actor.handle}</p>
+          </div>
+        </div>
+        <Field label="昵称">
+          <input required maxLength={20} name="name" defaultValue={actor.name} />
+        </Field>
+        <div className="actions apart">
+          <button
+            type="button"
+            className="link red"
+            disabled={busy}
+            onClick={async () => {
+              if (await run({ op: 'logout' })) {
+                show(null)
+                if (route.pid) go('home')
+                notify('已退出账号')
+              }
+            }}
+          >
+            <LogOut size={16} />
+            退出登录
+          </button>
+          <button className="btn primary" disabled={busy}>
+            保存修改
+          </button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
+export function Help() {
+  const { state, busy, show, run } = useViva()
+  return (
+    <Modal width={610} title="如何使用问辩" desc="从一条可能被质疑的结论，练到能解释它的依据。">
+      <div className="stack">
+        <div className="help-grid">
+          {(
+            [
+              [Files, '准备材料', '上传文档、数据或带字幕的视频，也可以粘贴几段文字。'],
+              [Mic, '现场答辩', '先看追问，点引用回到原文，再用文字或语音回答。'],
+              [Users, '交给队友', '把没说清的地方建成任务，邀请同伴补证、互相复核。'],
+              [ChartNoAxesCombined, '带走复盘', '查看回答、引文与修订前后差异，导出训练报告。'],
+            ] as const
+          ).map(([Icon, title, text], i) => (
+            <div key={title}>
+              <h4 className="row">
+                <Icon size={17} />
+                {i + 1}. {title}
+              </h4>
+              <p>{text}</p>
+            </div>
+          ))}
+        </div>
+        <h3>三位模拟评委</h3>
+        {judges.map((j) => (
+          <div className="row" key={j.id}>
+            <Face id={j.id} size={45} />
+            <div>
+              <strong>
+                {j.name} · {j.title}
+              </strong>
+              <p className="muted">{j.bio}</p>
+            </div>
+          </div>
+        ))}
+        <div className="callout">
+          <h4 className="row">
+            <ShieldCheck size={17} />
+            材料与评审
+          </h4>
+          原文件留在本机浏览器，提取的文字与项目记录保存在当前站点，项目成员可见。访客会话保留 30
+          天，清除 Cookie 后会失去访问权限。
+          {state.live
+            ? '启用模型会将相关片段发给已配置的模型服务。'
+            : '站点未启用模型，目前使用本地规则和复算工具。'}
+          所有结果仅供练习。
+        </div>
+        <button
+          className="btn primary"
+          disabled={busy}
+          onClick={async () => {
+            const s = await run({ op: 'example', sample: 'forge' })
+            if (s?.project) {
+              show(null)
+              go(pathFor(s.project.id, 'room'))
+            }
+          }}
+        >
+          用真实案例练一轮
+          <ArrowRight size={16} />
+        </button>
+      </div>
+    </Modal>
+  )
+}

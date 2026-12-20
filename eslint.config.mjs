@@ -6,7 +6,16 @@ import prettierConfig from 'eslint-config-prettier'
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
-  globalIgnores(['.next/**', '.deploy/**', 'out/**', 'build/**', 'next-env.d.ts']),
+  globalIgnores([
+    '.next/**',
+    '.deploy/**',
+    '.wenbian/**',
+    'public/readers/**',
+    'scratch-viva/**',
+    'out/**',
+    'build/**',
+    'next-env.d.ts',
+  ]),
   prettierConfig,
 ])
 

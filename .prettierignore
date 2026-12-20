@@ -3,7 +3,7 @@
 node_modules
 package-lock.json
 src/components/ui
-public/demo-run.json
+src/lib/tour/demo-run.fixture.json
 .wenbian
 public/readers
 scratch-viva

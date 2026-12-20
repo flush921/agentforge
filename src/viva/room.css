@@ -1,0 +1,602 @@
+.room-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(385px, 1fr);
+  gap: 21px;
+  align-items: start;
+}
+.theater-card {
+  overflow: hidden;
+}
+.stage-window {
+  position: relative;
+  aspect-ratio: 2.14;
+  overflow: hidden;
+  isolation: isolate;
+  background: #d4eadf;
+}
+.stage-window canvas,
+.still,
+.stage-window canvas.loading {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+}
+.still img {
+  object-fit: cover;
+}
+.still button {
+  position: absolute;
+  left: 13%;
+  top: 13%;
+  height: 70%;
+  width: 23%;
+}
+.still button:nth-of-type(2) {
+  left: 38.5%;
+}
+.still button:nth-of-type(3) {
+  left: 64.5%;
+}
+.stage-window canvas {
+  transition: opacity 0.4s ease-in;
+}
+.stage-window canvas.loading {
+  opacity: 0;
+  pointer-events: none;
+}
+.scene-tools,
+.venue-tags {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 14px;
+  border-radius: 9px;
+  padding: 2px;
+  backdrop-filter: blur(12px);
+  background: #ffffffdb;
+  color: #1d493f;
+  box-shadow: 0 3px 10px #293e3b10;
+}
+.scene-tools {
+  right: 15px;
+  gap: 2px;
+}
+.scene-tools .icon-btn {
+  width: 31px;
+  height: 30px;
+  color: inherit;
+  border-radius: 8px;
+}
+.scene-tools .icon-btn svg {
+  width: 16px;
+  height: 16px;
+}
+.scene-tools .icon-btn.on,
+.scene-tools .icon-btn:hover {
+  color: #fff;
+  background: var(--accent);
+}
+.venue-tags {
+  left: 15px;
+  background: #0e382fd4;
+  color: white;
+  font-size: 12px;
+  font-weight: 540;
+  padding: 6px 10px;
+  pointer-events: none;
+}
+.venue-tags span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.jury {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 13px 20px;
+  gap: 10px;
+  border-bottom: 1px solid var(--soft);
+  background: white;
+}
+.jury button {
+  border: 1px solid transparent;
+  display: flex;
+  gap: 11px;
+  align-items: center;
+  border-radius: 12px;
+  padding: 9px 15px;
+  text-align: left;
+}
+.jury button[aria-pressed='true'] {
+  background: #ebf7f1;
+  border-color: #9bccb9;
+  color: var(--accent);
+}
+.jury button:hover {
+  background: #f1f7f4;
+}
+.jury strong,
+.jury small {
+  display: block;
+  line-height: 1.55;
+}
+.jury strong {
+  font-size: 15px;
+}
+.jury small {
+  font-size: 12px;
+}
+.jury button[aria-pressed='true'] strong {
+  color: var(--accent);
+}
+.jury button .dot,
+.jury button > svg {
+  margin-left: auto;
+}
+.theater.expanded {
+  background: #0e3029;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+}
+.theater.expanded .stage-window,
+.theater.expanded .jury {
+  width: min(100vw, 182dvh);
+}
+.theater.expanded .stage-window {
+  max-height: calc(100dvh - 96px);
+}
+.prompt {
+  padding: 20px 25px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+}
+.prompt h2 {
+  font-size: clamp(19px, 1.48vw, 22px);
+  font-weight: 650;
+  line-height: 1.72;
+  color: #18372f;
+}
+.prompt .between {
+  justify-content: space-between;
+}
+.prompt .between > .row:first-child {
+  gap: 3px;
+}
+.prompt .between > .row:first-child .link {
+  margin-right: 7px;
+}
+.prompt details p {
+  font-size: 14px;
+  color: var(--muted);
+}
+.room-progress {
+  display: flex;
+  gap: 15px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 19px 2px;
+}
+.room-progress > span:nth-child(2) {
+  height: 7px;
+  background: #e3ebe7;
+  border-radius: 20px;
+  flex: 1;
+  overflow: hidden;
+}
+.room-progress i {
+  display: block;
+  height: 100%;
+  background: #36a181;
+  border-radius: 20px;
+}
+.queue a {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 13px 10px;
+  border-radius: 10px;
+}
+.queue a:hover {
+  background: var(--bg);
+}
+.queue a[aria-current] {
+  background: var(--pale);
+}
+.queue a > span:first-child {
+  font-size: 13px;
+  color: var(--muted);
+}
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 23px 24px;
+  font-size: 14px;
+}
+.practice h2 {
+  font-size: 20px;
+}
+.practice > .segments {
+  width: 100%;
+}
+.practice > .link {
+  align-self: flex-start;
+}
+.timer {
+  gap: 3px;
+  font-size: 14px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.timer output {
+  margin: 0 5px 0 3px;
+  font-weight: 630;
+  color: var(--ink);
+}
+.timer .icon-btn {
+  background: var(--bg);
+  width: 27px;
+  height: 27px;
+  border-radius: 7px;
+}
+.timer .icon-btn svg {
+  width: 15px;
+  height: 15px;
+}
+.writing {
+  border: 1px solid #cfded6;
+  border-radius: 13px;
+  overflow: hidden;
+  transition:
+    border-color 0.16s,
+    box-shadow 0.16s;
+}
+.writing:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px #22a38218;
+}
+.writing textarea,
+.writing textarea:focus {
+  border: none;
+  box-shadow: none;
+  border-radius: 0;
+  font-size: 15px;
+  font-family: inherit;
+  line-height: 1.8;
+  padding: 14px;
+  min-height: 148px;
+}
+.writing .row {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 5px 14px 10px;
+}
+.voice-box {
+  margin-top: -4px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--soft);
+}
+.voice-box > .row {
+  gap: 17px;
+}
+.voice-box .link {
+  font-size: 13px;
+}
+.voice-box .link.muted {
+  color: var(--muted);
+}
+.voice-box .recording {
+  color: var(--red);
+  font-size: 13px;
+  gap: 9px;
+}
+.live-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 100%;
+  background: #d94037;
+  box-shadow: 0 0 0 4px #fce9e8;
+  animation: blink 1.2s infinite alternate;
+}
+@keyframes blink {
+  to {
+    opacity: 0.4;
+  }
+}
+.recorded {
+  margin-top: 14px;
+}
+.recorded audio {
+  min-width: 0;
+  flex: 1;
+  height: 40px;
+}
+.hint-guide {
+  background: #f6f8f7;
+  border-radius: 11px;
+  padding: 11px 14px;
+  color: #52655f;
+  font-size: 13px;
+}
+.hint-guide summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #405751;
+  font-weight: 550;
+  list-style: none;
+}
+.hint-guide summary:after {
+  content: '+';
+  margin-left: auto;
+  font-size: 18px;
+  font-weight: 450;
+  line-height: 1;
+}
+.hint-guide[open] summary:after {
+  content: '−';
+}
+.hint-guide p {
+  margin-top: 9px;
+}
+.hint-guide .link {
+  margin-top: 9px;
+  margin-right: 4px;
+  font-size: 13px;
+}
+.model-switch {
+  font-size: 13px;
+  color: var(--muted);
+}
+.model-switch label {
+  cursor: pointer;
+  color: var(--ink);
+  gap: 4px;
+}
+.practice-actions {
+  margin-top: auto;
+}
+.practice-actions .btn {
+  width: 100%;
+  min-height: 45px;
+}
+.practice .citation-links {
+  margin-top: -4px;
+}
+.practice.result {
+  gap: 18px;
+}
+.result .more p {
+  margin: 6px 0 16px;
+}
+.feedback {
+  border-radius: 15px;
+  background: #eef8f2;
+  padding: 20px;
+  line-height: 1.8;
+}
+.feedback h3 {
+  margin: 14px 0 6px;
+  font-size: 20px;
+  color: var(--accent);
+}
+.feedback.refine {
+  background: #fff6e9;
+}
+.feedback.refine h3 {
+  color: #955213;
+}
+.feedback .follow {
+  border-top: 1px solid #e4cca5;
+  margin-top: 15px;
+  padding-top: 13px;
+}
+.feedback .follow strong {
+  font-size: 13px;
+  color: #955213;
+}
+@media (min-width: 1000px) and (max-height: 900px) {
+  .project.room .tabs {
+    margin-bottom: 17px;
+  }
+  .project.room .project-head {
+    margin-bottom: 12px;
+  }
+  .room .stage-window {
+    aspect-ratio: 2.33;
+  }
+  .room .jury {
+    padding: 10px 15px;
+  }
+  .room .jury button {
+    padding: 6px 13px;
+  }
+  .prompt {
+    gap: 10px;
+    padding-block: 16px 12px;
+  }
+  .room .practice {
+    padding: 18px 20px;
+    gap: 12px;
+  }
+  .room .writing textarea {
+    height: 156px;
+    min-height: 115px;
+  }
+  .room .voice-box {
+    padding-bottom: 12px;
+  }
+}
+@media (max-width: 1100px) {
+  .jury button {
+    padding: 8px;
+    gap: 8px;
+  }
+  .jury {
+    gap: 5px;
+    padding: 11px 13px;
+  }
+  .practice {
+    padding: 19px;
+  }
+  .room-layout {
+    gap: 15px;
+  }
+}
+@media (max-width: 970px) {
+  .room-layout {
+    grid-template-columns: minmax(0, 1.35fr) minmax(342px, 1fr);
+  }
+  .jury button {
+    justify-content: center;
+  }
+  .jury button .dot,
+  .jury button svg {
+    display: none;
+  }
+  .prompt {
+    padding: 17px;
+  }
+  .practice {
+    gap: 13px;
+  }
+  .prompt h2 {
+    font-size: 18px;
+  }
+  .voice-box {
+    padding-bottom: 13px;
+  }
+  .scene-tools,
+  .venue-tags {
+    top: 8px;
+  }
+  .venue-tags {
+    left: 8px;
+  }
+  .scene-tools {
+    right: 8px;
+  }
+}
+@media (max-width: 880px) {
+  .room-layout {
+    grid-template-columns: 1fr;
+  }
+  .room-progress {
+    margin: 13px 4px 0;
+  }
+  .stage-window {
+    aspect-ratio: 2.24;
+  }
+  .jury button {
+    gap: 12px;
+  }
+  .jury {
+    padding-block: 9px;
+  }
+  .practice {
+    padding: 21px;
+  }
+  .writing textarea {
+    height: 146px;
+    min-height: 115px;
+  }
+}
+@media (max-width: 580px) {
+  .stage-window {
+    aspect-ratio: 1.97;
+  }
+  .theater .venue-tags {
+    font-size: 10px;
+    padding: 5px 7px;
+    top: 7px;
+  }
+  .theater .scene-tools {
+    top: 6px;
+    border-radius: 8px;
+  }
+  .scene-tools .icon-btn {
+    width: 27px;
+    height: 25px;
+  }
+  .scene-tools .icon-btn svg {
+    width: 14px;
+    height: 14px;
+  }
+  .jury {
+    padding: 8px 7px;
+    gap: 2px;
+  }
+  .jury button {
+    padding: 6px 0;
+    gap: 6px;
+  }
+  .jury button .face {
+    height: 29px !important;
+    width: 29px !important;
+  }
+  .jury strong {
+    font-size: 13px;
+  }
+  .jury small {
+    font-size: 11px;
+  }
+  .prompt {
+    padding: 14px;
+    gap: 9px;
+  }
+  .prompt h2 {
+    font-size: 16px;
+  }
+  .prompt .between {
+    gap: 5px;
+  }
+  .prompt .between > .row:first-child {
+    gap: 0;
+  }
+  .prompt .between .icon-btn {
+    width: 23px;
+    height: 29px;
+  }
+  .prompt .between .btn {
+    padding: 0 9px;
+    font-size: 12px;
+    min-height: 33px;
+  }
+  .prompt .between .btn svg {
+    display: none;
+  }
+  .room-progress {
+    gap: 9px;
+    font-size: 12px;
+  }
+  .room-progress .link {
+    font-size: 12px;
+  }
+  .practice {
+    padding: 16px;
+  }
+  .practice h2 {
+    font-size: 18px;
+  }
+  .practice.result {
+    gap: 14px;
+  }
+  .feedback {
+    padding: 16px;
+  }
+  .timer .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+}
