@@ -60,6 +60,7 @@ import { EvidenceGraph } from './graph'
 import { Tasks, TaskForm } from './team'
 import { Report } from './report'
 import { Room } from './room'
+import { ChangeHint } from './changes'
 
 const links = [
   ['overview', '评审台', PanelsTopLeft],
@@ -148,6 +149,7 @@ export function ProjectPage() {
           </a>
         ))}
       </nav>
+      {(route.tab === 'overview' || route.tab === 'files') && <ChangeHint />}
       {route.tab === 'overview' ? (
         <Overview />
       ) : route.tab === 'files' ? (

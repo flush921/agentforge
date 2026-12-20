@@ -1105,3 +1105,16 @@ h4 .muted {
     transition-duration: 0.01ms !important;
   }
 }
+
+.practice-files {
+  padding: 12px 14px;
+  background: var(--pale);
+  border-radius: 12px;
+}
+.practice-files small {
+  width: 100%;
+  color: var(--muted);
+}
+.practice-files .link {
+  font-size: 13px;
+}

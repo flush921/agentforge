@@ -3,6 +3,7 @@ import {
   VivaError,
   newId,
   locate,
+  keyOf,
   maxProject,
   MAX_DOCS,
   lastQuestion,
@@ -15,6 +16,8 @@ import {
   type Material,
 } from '@/defense/core'
 import { exampleProject } from '@/defense/examples'
+import { recordChange } from '@/defense/changes'
+import { scrub } from '@/defense/document'
 import { excerpt, unique } from '@/defense/retrieve'
 import { review, judgeAnswer } from './agents'
 import {
@@ -47,7 +50,13 @@ export interface Runtime {
   client?: LlmClient
 }
 function normalizeDocs(docs: Draft[], now: number): Material[] {
-  return docs.map((d) => ({ ...d, added: now, id: newId() }))
+  return docs.map((d) => ({
+    ...d,
+    name: scrub(d.name),
+    parts: d.parts.map((part) => ({ ...part, text: scrub(part.text), label: scrub(part.label) })),
+    added: now,
+    id: newId(),
+  }))
 }
 function validateDocs(docs: Material[]) {
   if (
@@ -68,22 +77,41 @@ async function run(p: Project, focus: string, runtime: Runtime) {
     signal: runtime.signal,
     emit: runtime.emit ?? (() => {}),
   })
-  // 新一轮保留同版人工追问和已回答的问题。引用片段变更时强制使用新版本。
-  const keep = p.issues.filter(
-    (q) => q.revision === p.revision && (q.origin === 'team' || q.status !== 'open'),
+  // Preserve links from tasks, in-progress drafts and submitted answers within this revision.
+  const prior = p.issues.filter((q) => q.revision === p.revision)
+  const keep = prior.filter(
+    (q) => q.origin === 'team' || q.status !== 'open' || p.tasks.some((t) => t.issue === q.id),
   )
-  const added = issues.filter((q) => !keep.some((x) => x.question === q.question))
+  const signature = (q: Project['issues'][number]) =>
+    JSON.stringify([q.origin, q.role, q.question, q.refs.map(keyOf)])
+  const seen = new Set(keep.map(signature))
+  const added = issues.flatMap((q) => {
+    const hash = signature(q)
+    if (seen.has(hash)) return []
+    seen.add(hash)
+    const old = prior.find((x) => signature(x) === hash)
+    return [old ? { ...q, id: old.id } : q]
+  })
   p.issues = [...keep, ...added].slice(0, 60)
   p.trace = trace
   p.lastRun = Date.now()
 }
-async function reindex(p: Project, runtime: Runtime) {
+async function reindex(
+  p: Project,
+  documents: Material[],
+  by: string,
+  at: number,
+  runtime: Runtime,
+) {
+  const previous = { ...p }
+  p.documents = documents
   validateDocs(p.documents)
   p.revision++
   p.issues = []
   p.lastRun = undefined
   p.trace = []
   if (p.documents.length) await run(p, '', { ...runtime, client: undefined })
+  recordChange(previous, p, by, at)
 }
 type Mutation = Extract<Command, { version: number }>
 async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runtime) {
@@ -111,8 +139,13 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
       if (cmd.replace && !p.documents.some((d) => d.id === cmd.replace))
         throw new VivaError('原材料已被移除。')
       const docs = normalizeDocs(cmd.docs, now)
-      p.documents = [...p.documents.filter((d) => d.id !== cmd.replace), ...docs]
-      await reindex(p, runtime)
+      await reindex(
+        p,
+        [...p.documents.filter((d) => d.id !== cmd.replace), ...docs],
+        a.name,
+        now,
+        runtime,
+      )
       record(
         p,
         a,
@@ -124,8 +157,13 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
     case 'remove': {
       const doc = p.documents.find((d) => d.id === cmd.doc)
       if (!doc) throw new VivaError('材料未找到。')
-      p.documents = p.documents.filter((d) => d !== doc)
-      await reindex(p, runtime)
+      await reindex(
+        p,
+        p.documents.filter((d) => d !== doc),
+        a.name,
+        now,
+        runtime,
+      )
       record(p, a, '移除材料', doc.name)
       break
     }

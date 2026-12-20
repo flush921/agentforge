@@ -107,6 +107,7 @@ export type RatioCheck = Counter & {
   groups?: Observation[]
   rows?: number
   digits?: number
+  competing?: boolean
 }
 export type Check = { kind: 'accuracy' } | { kind: 'cost' } | RatioCheck
 export type Status = 'open' | 'refine' | 'justified' | 'revised'
@@ -177,6 +178,31 @@ export type Trace = {
   refs: LinkRef[]
 }
 export type StageEvent = { stage: string; info: string }
+// A material change retains measurements and source labels only. Never retain a
+// hidden copy of a removed file. Deliberately separate it from the database CAS.
+export type Reading = {
+  issue: string
+  metric: string
+  formula: 'fraction' | 'reduction'
+  unit: string
+  claim: number
+  digits: number
+  a: number
+  b: number
+  source: string
+  data: string
+  competing?: boolean
+}
+export type Revision = {
+  revision: number
+  at: number
+  by: string
+  added: string[]
+  removed?: string
+  oldAnswers: number
+  before: Reading[]
+  after: Reading[]
+}
 export type Project = {
   id: string
   title: string
@@ -193,6 +219,7 @@ export type Project = {
   answers: Answer[]
   tasks: Task[]
   activity: Activity[]
+  changes?: Revision[]
   trace: Trace[]
   lastRun?: number
   headline?: string

@@ -14,7 +14,25 @@ export async function original(doc: Material, actor: string) {
   if (doc.asset === 'page') return '/viva/agentforge-p25.pdf'
   if (!doc.localKey) return
   const file = await (await vault()).get('files', actor + '_' + doc.localKey)
-  if (file instanceof Blob) return URL.createObjectURL(file)
+  if (file instanceof Blob) {
+    // A browser-provided MIME type is not a safe way to decide what to render under
+    // this origin. Non-preview formats are always offered as a binary download.
+    const type =
+      doc.kind === 'image'
+        ? /\.png$/i.test(doc.name)
+          ? 'image/png'
+          : /\.webp$/i.test(doc.name)
+            ? 'image/webp'
+            : 'image/jpeg'
+        : doc.kind === 'video'
+          ? /\.webm$/i.test(doc.name)
+            ? 'video/webm'
+            : 'video/mp4'
+          : doc.kind === 'pdf'
+            ? 'application/pdf'
+            : 'application/octet-stream'
+    return URL.createObjectURL(file.slice(0, file.size, type))
+  }
 }
 export async function pdfBytes(doc: Material, actor: string) {
   if (doc.asset === 'page') {
@@ -35,15 +53,43 @@ export async function forgetLocal(actor: string, key: string) {
 }
 type Progress = (text: string) => void
 const support = '/readers/'
-async function ocr(image: File | HTMLCanvasElement, progress: Progress) {
+export async function practiceFiles(revised: boolean, signal: AbortSignal) {
+  const res = await fetch(support + 'practice.json', { signal })
+  if (!res.ok) throw new VivaError('练习材料暂时不可用，可下载压缩包后自行导入。')
+  const pack: { name: string; bytes: string }[] = await res.json()
+  return pack
+    .filter(({ name }) => name.startsWith('06 ') === revised)
+    .map(
+      ({ name, bytes }) =>
+        new File([Uint8Array.from(atob(bytes), (x) => x.charCodeAt(0))], name, {
+          type: name.endsWith('.png') ? 'image/png' : 'application/octet-stream',
+        }),
+    )
+}
+export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const stop = () => reject(signal.reason)
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort', stop, { once: true })
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
+  })
+}
+async function ocr(image: File | HTMLCanvasElement, progress: Progress, signal: AbortSignal) {
   const { createWorker, OEM } = await import('tesseract.js')
+  signal.throwIfAborted()
   const url = location.origin + support
-  const worker = await createWorker(['chi_sim', 'eng'], OEM.LSTM_ONLY, {
-    workerPath: url + 'ocr.min.js',
+  const timeout = AbortSignal.timeout(90000)
+  const failure = new AbortController()
+  const stop = AbortSignal.any([signal, timeout, failure.signal])
+  const pending = createWorker(['chi_sim', 'eng'], OEM.LSTM_ONLY, {
+    workerPath: location.origin + '/viva/ocr-worker.js',
+    cachePath: 'wenbian-ocr-v1',
     corePath: url,
     langPath: url,
     workerBlobURL: false,
+    errorHandler: () => failure.abort(),
     logger: (m) =>
+      !stop.aborted &&
       progress(
         m.status === 'recognizing text'
           ? '本机文字识别 ' + Math.round(m.progress * 100) + '%'
@@ -51,14 +97,24 @@ async function ocr(image: File | HTMLCanvasElement, progress: Progress) {
       ),
   })
   try {
-    const r = await worker.recognize(image)
+    const worker = await abortable(pending, stop)
+    const r = await abortable(worker.recognize(image), stop)
     return r.data.text.replace(/([\u3400-\u9fff])\s+(?=[\u3400-\u9fff])/g, '$1').trim()
+  } catch {
+    signal.throwIfAborted()
+    throw new VivaError(
+      timeout.aborted
+        ? '文字识别超时，请缩小图片或粘贴文字。'
+        : '本机文字识别未完成，请重试或粘贴文字。',
+    )
   } finally {
-    await worker.terminate()
+    failure.abort()
+    void pending.then((worker) => worker.terminate()).catch(() => {})
   }
 }
-async function parsePdf(file: File, progress: Progress) {
+async function parsePdf(file: File, progress: Progress, signal: AbortSignal) {
   const pdf = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  signal.throwIfAborted()
   pdf.GlobalWorkerOptions.workerSrc = support + 'pdf.worker.min.mjs'
   const load = pdf.getDocument({
     data: new Uint8Array(await file.arrayBuffer()),
@@ -71,10 +127,15 @@ async function parsePdf(file: File, progress: Progress) {
   })
   const parts: Part[] = []
   let scanned = 0
+  const cancel = () => {
+    void load.destroy().catch(() => {})
+  }
+  signal.addEventListener('abort', cancel, { once: true })
   try {
     const doc = await load.promise
     if (doc.numPages > 100) throw new VivaError('请截取最多 100 页的 PDF。')
     for (let page = 1; page <= doc.numPages; page++) {
+      signal.throwIfAborted()
       progress('提取 PDF 第 ' + page + ' / ' + doc.numPages + ' 页')
       const source = await doc.getPage(page)
       const data = await source.getTextContent()
@@ -92,7 +153,7 @@ async function parsePdf(file: File, progress: Progress) {
         canvas.width = viewport.width
         canvas.height = viewport.height
         await source.render({ canvas, viewport }).promise
-        text = await ocr(canvas, progress)
+        text = await ocr(canvas, progress, signal)
         canvas.width = canvas.height = 0
       }
       if (text) parts.push(...segments(scrub(text), '第 ' + page + ' 页', page))
@@ -100,7 +161,8 @@ async function parsePdf(file: File, progress: Progress) {
     }
     return parts
   } finally {
-    await load.destroy()
+    signal.removeEventListener('abort', cancel)
+    if (!load.destroyed) await load.destroy()
   }
 }
 async function parseOffice(file: File, slides: boolean) {
@@ -141,7 +203,9 @@ export async function readDocument(
   file: File,
   progress: Progress,
   subtitle?: File,
+  signal: AbortSignal = new AbortController().signal,
 ): Promise<Draft> {
+  signal.throwIfAborted()
   const name = file.name.slice(-140)
   const ext = name.split('.').pop()?.toLowerCase()
   if (!ext || !allowed.split(',').includes('.' + ext)) throw new VivaError('暂不支持该文件格式。')
@@ -151,7 +215,7 @@ export async function readDocument(
   if (file.size === 0) throw new VivaError('文件为空。')
   progress('读取 ' + name)
   let draft: Draft
-  if (ext === 'pdf') draft = { name, kind: 'pdf', parts: await parsePdf(file, progress) }
+  if (ext === 'pdf') draft = { name, kind: 'pdf', parts: await parsePdf(file, progress, signal) }
   else if (['pptx', 'docx'].includes(ext))
     draft = {
       name,
@@ -172,7 +236,7 @@ export async function readDocument(
     draft = {
       name,
       kind: 'image',
-      parts: segments(scrub(await ocr(canvas, progress)), '图片文字 · OCR'),
+      parts: segments(scrub(await ocr(canvas, progress, signal)), '图片文字 · OCR'),
     }
   } else if (video) {
     if (!subtitle || subtitle.size > 1800000)

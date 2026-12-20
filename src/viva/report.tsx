@@ -34,6 +34,7 @@ import { Login } from './account'
 import { Citations } from './evidence'
 import { tasks } from './team'
 import { SourceLink } from './project'
+import { ChangeReview } from './changes'
 
 function Publish() {
   const { show, run, busy } = useViva()
@@ -257,6 +258,7 @@ export function Report() {
           <p>按项目累计</p>
         </div>
       </div>
+      <ChangeReview key={p.revision} />
       <div className="report-columns">
         <div className="stack">
           <div className="row apart wrap turn-filters">
@@ -323,7 +325,7 @@ export function Report() {
           <section className="card padded stack">
             <h3 className="row">
               <FilePenLine size={18} />
-              待同步的修订稿
+              历次修订建议
             </h3>
             {!revised.length && (
               <p className="hint">提交修订稿后可在这里对照原文。问辩不会直接改写文件。</p>

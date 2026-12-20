@@ -16,7 +16,7 @@ import {
 import { indexOfEvidence, unique, excerpt, tokens } from './retrieve'
 import { tabulate, rowsOf } from './tables'
 import { forgeQuestions } from './examples'
-import { calculate, pct, toolSummary } from './numbers'
+import { calculate, pct, samePercent, toolSummary } from './numbers'
 
 const norm = (t: string) =>
   t
@@ -283,13 +283,23 @@ export function localReview(project: Project, focus = '') {
       const pairs = rankFor(v, evidence)
       const one = pairs[0]
       if (one) {
-        const check: Check = { ...one.pair, claim: v.number, metric: v.metric, digits: v.digits }
+        const check: Check = {
+          ...one.pair,
+          claim: v.number,
+          metric: v.metric,
+          digits: v.digits,
+          competing: !!other,
+        }
         const observed = calculate(one.pair.kind, one.pair.a, one.pair.b)!
-        const same = Math.abs(observed * 100 - v.number) <= 0.500001 * 10 ** -v.digits
+        const same = samePercent(observed, v.number, v.digits)
         const title = same ? v.metric + '适用于哪些样本？' : v.metric + '与原始计数是否一致？'
         const alternate = one.pair.groups
           ?.slice()
-          .sort((a, b) => Math.abs(b.a / b.b - observed) - Math.abs(a.a / a.b - observed))
+          .sort(
+            (a, b) =>
+              Math.abs(calculate(v.kind, b.a, b.b)! - observed) -
+              Math.abs(calculate(v.kind, a.a, a.b)! - observed),
+          )
           .find((x) => Math.abs(calculate(v.kind, x.a, x.b)! - observed) > 0.01)
         const context = alternate
           ? `若只看「${alternate.label}」，按同一公式是 ${pct(calculate(v.kind, alternate.a, alternate.b)!)}。请解释样本构成，明确能对外使用的表述。`
@@ -442,7 +452,7 @@ export function evaluate(
       )
     if (
       pair.claim !== undefined &&
-      Math.abs(pair.claim - observed * 100) > 0.500001 * 10 ** -(pair.digits ?? 0) &&
+      !samePercent(observed, pair.claim, pair.digits) &&
       !amend &&
       !/(不同|另一个|两组|另一次|不一致|更正|修正|改为|应为|撤回)/.test(input)
     )

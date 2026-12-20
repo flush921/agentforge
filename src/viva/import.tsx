@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   ArrowRight,
   UploadCloud,
@@ -6,6 +6,8 @@ import {
   LoaderCircle,
   ChevronsUpDown,
   ShieldCheck,
+  Download,
+  FolderOpen,
   Plus,
 } from 'lucide-react'
 import {
@@ -18,7 +20,14 @@ import {
   maxProject,
 } from '@/defense/core'
 import { textDraft } from '@/defense/document'
-import { allowed, readDocument, storeLocal, forgetLocal } from '@/defense/importer'
+import {
+  allowed,
+  readDocument,
+  storeLocal,
+  forgetLocal,
+  abortable,
+  practiceFiles,
+} from '@/defense/importer'
 import { Modal, Field, IconButton, num, DocIcon, Segments, go, useViva } from './shared'
 import { pathFor, type Tab } from './client'
 import { Login } from './account'
@@ -87,6 +96,13 @@ export function Importer({
   const [errors, report] = useState<string[]>([])
   const [over, setOver] = useState(false)
   const picker = useRef<HTMLInputElement>(null)
+  const reading = useRef<AbortController | null>(null)
+  useEffect(
+    () => () => {
+      reading.current?.abort()
+    },
+    [],
+  )
   const locked = busy || !!progress
   const current = p?.documents.filter((x) => x.id !== replace?.id) ?? []
   const count = current.length + entries.length
@@ -107,30 +123,67 @@ export function Importer({
       report([e instanceof VivaError ? e.message : '文字读取失败。'])
     }
   }
-  async function load(files: File[]) {
-    if (locked || !files.length) return
-    const list = pair(files)
-    if (list.length + count > MAX_DOCS)
-      return report(['最多还能添加 ' + (MAX_DOCS - count) + ' 份材料。'])
+  async function load(files?: File[]) {
+    if (locked || reading.current || files?.length === 0) return
+    const batch = new AbortController()
+    reading.current = batch
     const warnings: string[] = []
     report([])
-    for (const { file, subtitle } of list) {
-      setProgress('读取 ' + file.name)
-      try {
-        const doc = await readDocument(file, setProgress, subtitle)
-        update((items) => [...items, { doc, file }])
-      } catch (e) {
-        warnings.push(
-          file.name +
-            ' · ' +
-            (e instanceof VivaError
-              ? e.message
-              : '未能解析文件，请检查格式、加密状态或改用粘贴文字。'),
+    try {
+      if (!files) {
+        setProgress('正在载入练习材料…')
+        files = await practiceFiles(
+          !!replace,
+          AbortSignal.any([batch.signal, AbortSignal.timeout(15000)]),
         )
+        if (!replace) {
+          setTitle((current) => current || '微灯 · 自习室空座识别')
+          setTag((current) => current || '智慧校园')
+          setAbout(
+            (current) =>
+              current || '练习项目，数据均为虚构。比较昼夜观测，核对路演稿中的识别准确率。',
+          )
+        }
       }
+      const list = pair(files)
+      if (list.length + count > MAX_DOCS)
+        throw new VivaError('最多还能添加 ' + (MAX_DOCS - count) + ' 份材料。')
+      for (const { file, subtitle } of list) {
+        batch.signal.throwIfAborted()
+        const signal = AbortSignal.any([batch.signal, AbortSignal.timeout(180000)])
+        const progress = (text: string) => {
+          if (!signal.aborted) setProgress(text)
+        }
+        try {
+          const doc = await abortable(readDocument(file, progress, subtitle, signal), signal)
+          batch.signal.throwIfAborted()
+          update((items) => [...items, { doc, file }])
+        } catch (e) {
+          batch.signal.throwIfAborted()
+          warnings.push(
+            file.name +
+              ' · ' +
+              (signal.aborted
+                ? '读取超时，请节选或粘贴文字。'
+                : e instanceof VivaError
+                  ? e.message
+                  : '未能解析文件，请检查格式、加密状态或改用粘贴文字。'),
+          )
+        }
+      }
+    } catch (e) {
+      warnings.push(
+        batch.signal.aborted
+          ? '已停止读取，已读完的材料仍可使用。'
+          : e instanceof VivaError
+            ? e.message
+            : '练习包读取失败，请重试或自行选择文件。',
+      )
+    } finally {
+      reading.current = null
+      report(warnings)
+      setProgress('')
     }
-    report(warnings)
-    setProgress('')
   }
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -307,6 +360,29 @@ export function Importer({
                   文档 ≤ 28 MB。MP4 / WebM ≤ 300 MB，需与 SRT 或 VTT
                   字幕一起选择。批量视频请配同名字幕。
                 </p>
+                {((mode === 'create' && !text) || replace?.name === '01 路演稿.pptx') &&
+                  !entries.length &&
+                  !progress && (
+                    <div className="row wrap apart practice-files">
+                      <button
+                        type="button"
+                        className="link"
+                        disabled={locked}
+                        onClick={() => void load()}
+                      >
+                        <FolderOpen size={16} />
+                        {replace ? '试用微灯修订稿' : '试读一组练习材料'}
+                      </button>
+                      <a className="link" href="/viva/weideng.zip" download="微灯-课堂练习.zip">
+                        <Download size={15} />
+                        下载练习包
+                      </a>
+                      <small>
+                        微灯 · 虚构校园试点。
+                        {replace ? '请核对新稿再替换。' : '用 5 份原件体验解析和复算。'}
+                      </small>
+                    </div>
+                  )}
               </>
             ) : (
               <div className="stack tight">
@@ -339,10 +415,15 @@ export function Importer({
               </div>
             )}
             {progress && (
-              <p className="row muted" role="status">
+              <div className="row muted" role="status">
                 <LoaderCircle size={18} className="spin" />
-                {progress}
-              </p>
+                <span className="flex1 clip">{progress}</span>
+                {progress !== '正在保存本机副本…' && (
+                  <button type="button" className="link" onClick={() => reading.current?.abort()}>
+                    停止读取
+                  </button>
+                )}
+              </div>
             )}
             {!!entries.length && (
               <div className="stack tight">

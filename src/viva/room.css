@@ -600,3 +600,136 @@
     height: 30px;
   }
 }
+
+/* Lecture rooms often project a 1280 × 720 desktop. Keep the question, evidence
+   actions and first response visible together, without scaling down the text. */
+@media (min-width: 980px) and (max-height: 820px) {
+  body:has(.project.room) .topbar .frame {
+    height: 60px;
+  }
+  .project.room {
+    margin-top: -20px;
+  }
+  .project.room .project-head {
+    margin-bottom: 6px;
+  }
+  .project.room .project-head h1 {
+    font-size: 21px;
+  }
+  .project.room .tabs {
+    margin-bottom: 14px;
+  }
+  .project.room .tabs a {
+    padding-block: 7px 10px;
+  }
+  .room .theater:not(.expanded) .stage-window {
+    height: clamp(228px, 36dvh, 294px);
+    width: 100%;
+    aspect-ratio: auto;
+  }
+  .room .theater:not(.expanded) .jury {
+    padding-block: 7px;
+  }
+  .room .theater:not(.expanded) .jury button {
+    padding-block: 4px;
+  }
+  .room .prompt {
+    gap: 8px;
+    padding: 13px 20px;
+  }
+  .room .prompt h2 {
+    font-size: 18px;
+    line-height: 1.58;
+  }
+  .room .room-progress {
+    margin-top: 12px;
+  }
+  .room .practice {
+    gap: 9px;
+    padding: 15px 19px;
+  }
+  .room .writing textarea {
+    height: clamp(98px, calc(100dvh - 608px), 157px);
+    min-height: 96px;
+    padding: 10px 13px;
+  }
+  .room .voice-box {
+    padding-bottom: 9px;
+  }
+  .room .hint-guide:not([open]) {
+    padding-block: 8px;
+  }
+  .room .practice-actions .btn {
+    min-height: 41px;
+  }
+  .room .practice-actions {
+    gap: 8px;
+  }
+  .room .writing .row {
+    padding-bottom: 6px;
+  }
+}
+.theater.expanded {
+  overflow: auto;
+}
+.theater.expanded .stage-window,
+.theater.expanded .jury,
+.stage-caption {
+  width: min(100vw, 163dvh);
+}
+.theater.expanded .stage-window {
+  flex: none;
+  max-height: 66dvh;
+}
+.theater.expanded .jury {
+  padding-block: 8px;
+}
+.stage-caption {
+  color: white;
+  padding: 15px clamp(16px, 3vw, 56px) 20px;
+}
+.stage-caption strong,
+.stage-caption .link,
+.stage-caption .icon-btn {
+  color: #bcefd6;
+}
+.stage-caption .icon-btn:hover {
+  background: #27614f;
+}
+.stage-caption h2 {
+  font-size: clamp(17px, 1.65vw, 28px);
+  line-height: 1.58;
+  color: white;
+  margin-top: 8px;
+  max-height: 18dvh;
+  overflow-y: auto;
+}
+.stage-caption .row {
+  gap: 7px;
+}
+@media (max-height: 700px) {
+  .theater.expanded .stage-window {
+    max-height: 55dvh;
+  }
+  .theater.expanded .jury {
+    padding-block: 4px;
+  }
+  .stage-caption {
+    padding-block: 5px 10px;
+  }
+  .stage-caption h2 {
+    margin-top: 2px;
+    font-size: 16px;
+  }
+}
+@media (max-height: 480px) {
+  .theater.expanded .jury {
+    display: none;
+  }
+  .theater.expanded .stage-window {
+    max-height: 60dvh;
+  }
+  .stage-caption h2 {
+    max-height: 20dvh;
+  }
+}

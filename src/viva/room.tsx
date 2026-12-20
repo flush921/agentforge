@@ -67,10 +67,20 @@ function Theater({
   role,
   speaking,
   choose,
+  question,
+  index,
+  total,
+  step,
+  onSpeak,
 }: {
   role: Role
   speaking: boolean
   choose: (r: Role) => void
+  question: string
+  index: number
+  total: number
+  step: (n: number) => void
+  onSpeak: (value: boolean) => void
 }) {
   const [quality, qualityTo] = useState<keyof typeof qualityLabel>('loading')
   const [close, detail] = useState(false)
@@ -116,11 +126,19 @@ function Theater({
   }, [interactive])
   useEffect(() => {
     const fn = () => expand(document.fullscreenElement === target.current)
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && !document.fullscreenElement) expand(false)
+    }
     document.addEventListener('fullscreenchange', fn)
-    return () => document.removeEventListener('fullscreenchange', fn)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('fullscreenchange', fn)
+      document.removeEventListener('keydown', escape)
+    }
   }, [])
   async function full() {
-    if (document.fullscreenElement) await document.exitFullscreen()
+    if (document.fullscreenElement) await document.exitFullscreen().catch(() => expand(false))
+    else if (large) expand(false)
     else if (target.current?.requestFullscreen)
       await target.current.requestFullscreen().catch(() => expand((v) => !v))
     else expand((v) => !v)
@@ -190,6 +208,36 @@ function Theater({
           </button>
         ))}
       </div>
+      {large && (
+        <div className="stage-caption">
+          <div className="row apart wrap">
+            <strong>
+              {judge(role).name} · {judge(role).title}
+            </strong>
+            <div className="row">
+              <ReadAloud text={question} role={role} speaking={speaking} onSpeak={onSpeak} />
+              <IconButton
+                icon={ChevronLeft}
+                label="全屏上一题"
+                onClick={() => step(index - 1)}
+                disabled={!index}
+              />
+              <span>
+                {index + 1} / {total}
+              </span>
+              <IconButton
+                icon={ChevronRight}
+                label="全屏下一题"
+                onClick={() => step(index + 1)}
+                disabled={index >= total - 1}
+              />
+            </div>
+          </div>
+          <h2 aria-live="polite" key={question}>
+            {question}
+          </h2>
+        </div>
+      )}
     </div>
   )
 }
@@ -260,7 +308,16 @@ export function Room() {
     <div className="room-layout">
       <section className="stage-column">
         <div className="card theater-card">
-          <Theater role={q.role} choose={pick} speaking={speaking} />
+          <Theater
+            role={q.role}
+            choose={pick}
+            speaking={speaking}
+            question={question}
+            index={i}
+            total={p.issues.length}
+            step={goTo}
+            onSpeak={speak}
+          />
           <div className="prompt">
             <div className="row apart">
               <div className="row">
@@ -466,12 +523,16 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
             className={'btn ' + (last.status === 'refine' ? 'primary' : '')}
             onClick={() => {
               setReply(false)
-              write(last.status === 'refine' && last.by === actor.id ? last.body : '')
-              cite(q.refs.slice(0, 6))
+              if (!body) {
+                const resume = last.status === 'refine' && last.by === actor.id
+                write(resume ? last.body : '')
+                cite(resume ? last.refs.slice(0, 6) : q.refs.slice(0, 6))
+                if (!resume) change(false)
+              }
             }}
           >
             <RefreshCw size={16} />
-            {last.status === 'refine' ? '补充回答' : '重新练习'}
+            {body ? '继续编辑草稿' : last.status === 'refine' ? '补充回答' : '重新练习'}
           </button>
           {next ? (
             <button className={'btn ' + (last.status === 'refine' ? '' : 'primary')} onClick={next}>
@@ -510,13 +571,21 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
         label="答辩方式"
         items={[
           ['explain', '解释原结论'],
-          ['amend', '提交修订稿'],
+          ['amend', '修订原结论'],
         ]}
         value={amend ? 'amend' : 'explain'}
         choose={(v) => change(v === 'amend')}
       />
       {last && (
-        <button type="button" className="link" onClick={() => setReply(true)}>
+        <button
+          type="button"
+          className="link"
+          disabled={busy || recording}
+          onClick={() => {
+            pause()
+            setReply(true)
+          }}
+        >
           <History size={15} />
           上轮反馈 · {verdicts[last.status]}
         </button>

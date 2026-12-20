@@ -3,6 +3,9 @@ import { openDatabase, identify, type DB } from './database'
 import { execute, type Runtime } from './service'
 import { type Command, type SessionProject, type Snapshot } from '@/defense/core'
 import { templateAnswer } from '@/defense/examples'
+import { textDraft } from '@/defense/document'
+import { comparisons, revisionLimit } from '@/defense/changes'
+import { reportMarkdown } from '@/defense/report'
 import type { LlmClient } from '../llm/types'
 
 let db: DB
@@ -214,4 +217,122 @@ it.each([false, true])('检验模型引文 %s，未定位原文就使用本地�
     { ...rt, client: stub(true), live: true },
   )
   expect(a.p.answers[0]?.status).toBe('refine')
+})
+
+describe('换版复查与关联保留', () => {
+  const records = (night = 9) =>
+    textDraft('试点记录.csv', '场景,样本数,正确数\n白天,80,76\n夜间,20,' + night, 'data')
+  const slide = (value = 95) =>
+    textDraft('路演稿', '空座识别准确率达' + value + '%，即将全校推广。')
+  const start = async () => {
+    const a = await setup()
+    await a.run({
+      op: 'create',
+      title: '微灯',
+      about: '校园实验',
+      category: '练习',
+      docs: [slide(), records()],
+    })
+    return a
+  }
+  it('保留上一版建议，定位新陈述，分开显示数字对齐、重新偏离与资料缺失', async () => {
+    const a = await start()
+    const q = a.p.issues[0]!
+    const body = '本次试点整体为 85%，白天 95%，夜间 45%，不能推到其他楼层。'
+    await a.run({
+      op: 'answer',
+      ...a.fields,
+      issue: q.id,
+      refs: q.refs,
+      duration: 22,
+      body,
+      amend: true,
+      live: false,
+    })
+    expect(a.p.issues[0]!.status).toBe('revised')
+    expect(a.p.changes).toBeUndefined()
+    await a.run({ op: 'add', ...a.fields, docs: [slide(85)], replace: a.p.documents[0]!.id })
+    let c = a.p.changes![0]!
+    expect(c.oldAnswers).toBe(1)
+    expect(comparisons(c)).toMatchObject([
+      { old: { claim: 95, a: 85 }, current: { claim: 85, a: 85 }, outcome: 'clear' },
+    ])
+    expect(a.p.issues[0]!.status).toBe('open')
+    expect(a.p.answers[0]!.revision).toBe(body)
+    await a.run({
+      op: 'add',
+      ...a.fields,
+      docs: [records(14)],
+      replace: a.p.documents.find((x) => x.kind === 'data')!.id,
+    })
+    c = a.p.changes![0]!
+    expect(c.revision).toBe(3)
+    expect(comparisons(c)).toMatchObject([{ current: { claim: 85, a: 90 }, outcome: 'changed' }])
+    await a.run({
+      op: 'remove',
+      ...a.fields,
+      doc: a.p.documents.find((x) => x.kind === 'data')!.id,
+    })
+    expect(comparisons(a.p.changes![0]!)).toMatchObject([{ outcome: 'missing' }])
+    const md = reportMarkdown(a.p)
+    for (const s of [
+      '数值已对齐',
+      '出现新差异',
+      '本版未复现',
+      '复算 90%',
+      'V1 → V2',
+      'V3 → V4',
+      body,
+    ])
+      expect(md).toContain(s)
+  })
+  it('另加一份相互冲突的报告时不能将第一份对齐当作核验通过', async () => {
+    const a = await start()
+    await a.run({ op: 'add', ...a.fields, docs: [slide(85)] })
+    expect(comparisons(a.p.changes![0]!)[0]?.outcome).toBe('uncertain')
+  })
+  it('只保留有限的变更摘要，旧正文不随变更无限保存', async () => {
+    const a = await start()
+    for (let i = 0; i < revisionLimit + 2; i++)
+      await a.run({
+        op: 'add',
+        ...a.fields,
+        docs: [slide(85 + i)],
+        replace: a.p.documents.find((d) => d.kind === 'text')!.id,
+      })
+    expect(a.p.changes).toHaveLength(revisionLimit)
+    expect(JSON.stringify(a.p.changes)).not.toContain('即将全校推广')
+  })
+  it('重新评审同一版时保留稳定链接，任务关联的追问不被清除', async () => {
+    const a = await start()
+    const original = a.p.issues[0]!.id
+    await a.run({ op: 'review', ...a.fields, focus: '空座识别准确率', live: false })
+    const focus = a.p.issues.find((q) => q.title === '本轮指定追问')!
+    expect(a.p.issues.filter((q) => q.id === original)).toHaveLength(1)
+    await a.run({
+      op: 'task',
+      ...a.fields,
+      issue: focus.id,
+      title: '核实条件',
+      owner: a.s.actor.id,
+    })
+    await a.run({ op: 'review', ...a.fields, live: false })
+    expect(a.p.issues.map((x) => x.id)).toContain(focus.id)
+    expect(a.p.issues.filter((q) => q.id === original)).toHaveLength(1)
+  })
+  it('服务端再次遮盖常见凭据格式，即使客户端跳过预处理', async () => {
+    const a = await start()
+    await a.run({
+      op: 'add',
+      ...a.fields,
+      docs: [
+        {
+          name: '代码',
+          kind: 'code',
+          parts: [{ text: 'API_KEY=fakeCredentialForTestOnly', label: '行 1' }],
+        },
+      ],
+    })
+    expect(JSON.stringify(a.p)).not.toContain('fakeCredentialForTestOnly')
+  })
 })

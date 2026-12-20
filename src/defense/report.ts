@@ -1,6 +1,7 @@
 import { type Project, type SessionProject, judge, verdicts, resolved } from './core'
 import { toolSummary } from './numbers'
 import { stamp } from './document'
+import { comparisons, displayReading, outcomes, updateLabel } from './changes'
 export function revisionSets(p: Project) {
   return Array.from(new Set([p.revision, ...p.answers.map((x) => x.revisionNumber)])).sort(
     (a, b) => b - a,
@@ -41,6 +42,36 @@ export function reportMarkdown(p: SessionProject) {
     })
   }
   if (!p.issues.length) out.push('暂无问题。')
+  if (p.changes?.length) {
+    out.push(
+      '## 换版复查',
+      '按同名指标、单位和公式配对。未复现的计数仍需人工检查，数值一致不代表确认了样本范围。',
+    )
+    for (const c of p.changes) {
+      out.push(
+        '### V' + (c.revision - 1) + ' → V' + c.revision,
+        utc(c.at) + ' · ' + md(c.by + ' ' + updateLabel(c)),
+      )
+      for (const { old, current, outcome } of comparisons(c)) {
+        out.push('**' + md((current ?? old)!.metric) + '**　' + outcomes[outcome])
+        for (const [v, m] of [
+          [c.revision - 1, old],
+          [c.revision, current],
+        ] as const)
+          if (m)
+            out.push(
+              '- V' +
+                v +
+                '　' +
+                md(
+                  [displayReading(m), m.source, m.data !== m.source ? m.data : '']
+                    .filter(Boolean)
+                    .join('　'),
+                ),
+            )
+      }
+    }
+  }
   for (const version of revisionSets(p)) {
     const group = p.answers.filter((a) => a.revisionNumber === version)
     if (!group.length) continue

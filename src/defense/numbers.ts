@@ -8,6 +8,8 @@ export const records = (dataset.routes as [string, number[], number, number][]).
     levels.map((level, i) => ({ id, allowed, round: i + 1, level, min: Math.min(...allowed) })),
 )
 export const pct = (v: number) => Number((v * 100).toFixed(1)) + '%'
+export const samePercent = (ratio: number, claim: number, digits = 0) =>
+  Math.abs(ratio * 100 - claim) <= 0.500001 * 10 ** -digits
 export function routing(original: boolean) {
   const matrix = Array.from({ length: 5 }, () => Array<number>(5).fill(0))
   for (const r of records) {
