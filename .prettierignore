@@ -4,3 +4,7 @@ node_modules
 package-lock.json
 src/components/ui
 public/demo-run.json
+.wenbian
+public/readers
+scratch-viva
+src/defense/t16.json
