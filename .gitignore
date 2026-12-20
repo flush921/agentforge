@@ -20,6 +20,9 @@
 # production
 /build
 /.deploy/
+/.wenbian/
+/public/readers/
+/scratch-viva/
 
 # misc
 .DS_Store

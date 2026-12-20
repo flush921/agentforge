@@ -1,0 +1,374 @@
+import 'server-only'
+import {
+  VivaError,
+  newId,
+  locate,
+  maxProject,
+  MAX_DOCS,
+  lastQuestion,
+  type Actor,
+  type StageEvent,
+  type Project,
+  type Draft,
+  type Command,
+  type Snapshot,
+  type Material,
+} from '@/defense/core'
+import { exampleProject } from '@/defense/examples'
+import { excerpt, unique } from '@/defense/retrieve'
+import { review, judgeAnswer } from './agents'
+import {
+  identify,
+  guest,
+  authenticate,
+  mustAccount,
+  ownerOf,
+  snapshot,
+  insertProject,
+  getProject,
+  boardAction,
+  join,
+  transaction,
+  save,
+  archive,
+  personChange,
+  publish,
+  invite,
+  members,
+  type DB,
+} from './database'
+import type { LlmClient } from '../llm/types'
+
+export interface Runtime {
+  live: boolean
+  gated: boolean
+  signal: AbortSignal
+  emit?: (event: StageEvent) => void
+  client?: LlmClient
+}
+function normalizeDocs(docs: Draft[], now: number): Material[] {
+  return docs.map((d) => ({ ...d, added: now, id: newId() }))
+}
+function validateDocs(docs: Material[]) {
+  if (
+    docs.length > MAX_DOCS ||
+    docs.reduce((s, d) => s + d.parts.length, 0) > 1200 ||
+    docs.flatMap((d) => d.parts).reduce((s, p) => s + p.text.length, 0) > maxProject
+  )
+    throw new VivaError('每个项目最多 20 份材料、1200 个片段和 30 万字。请缩小范围。')
+}
+function record(p: Project, a: Actor, event: string, detail: string) {
+  p.activity.unshift({ at: Date.now(), by: a.name, event, detail: detail.slice(0, 250) })
+  p.activity = p.activity.slice(0, 150)
+}
+async function run(p: Project, focus: string, runtime: Runtime) {
+  if (!p.documents.length) throw new VivaError('请先添加可阅读的材料。')
+  const { issues, trace } = await review(p, focus, {
+    client: runtime.client,
+    signal: runtime.signal,
+    emit: runtime.emit ?? (() => {}),
+  })
+  // 新一轮保留同版人工追问和已回答的问题。引用片段变更时强制使用新版本。
+  const keep = p.issues.filter(
+    (q) => q.revision === p.revision && (q.origin === 'team' || q.status !== 'open'),
+  )
+  const added = issues.filter((q) => !keep.some((x) => x.question === q.question))
+  p.issues = [...keep, ...added].slice(0, 60)
+  p.trace = trace
+  p.lastRun = Date.now()
+}
+async function reindex(p: Project, runtime: Runtime) {
+  validateDocs(p.documents)
+  p.revision++
+  p.issues = []
+  p.lastRun = undefined
+  p.trace = []
+  if (p.documents.length) await run(p, '', { ...runtime, client: undefined })
+}
+type Mutation = Extract<Command, { version: number }>
+async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runtime) {
+  if (p.version !== cmd.version) throw new VivaError('项目已更新，请刷新后再操作。', 409)
+  const now = Date.now()
+  const roster = members(db, p.id)
+  const assertMember = (uid: string) => {
+    if (!roster.some((x) => x.id === uid)) throw new VivaError('成员不在此项目中。')
+  }
+  let effect: (() => void) | undefined
+  let code, notice
+  switch (cmd.op) {
+    case 'edit':
+      ownerOf(a, p)
+      p.title = cmd.title
+      p.about = cmd.about
+      p.category = cmd.category
+      record(p, a, '更新项目信息', p.title)
+      break
+    case 'archive':
+      ownerOf(a, p)
+      effect = () => archive(db, p, a)
+      break
+    case 'add': {
+      if (cmd.replace && !p.documents.some((d) => d.id === cmd.replace))
+        throw new VivaError('原材料已被移除。')
+      const docs = normalizeDocs(cmd.docs, now)
+      p.documents = [...p.documents.filter((d) => d.id !== cmd.replace), ...docs]
+      await reindex(p, runtime)
+      record(
+        p,
+        a,
+        cmd.replace ? '替换材料' : '补充材料',
+        `第 ${p.revision} 版 · ${docs.map((d) => d.name).join('、')}`,
+      )
+      break
+    }
+    case 'remove': {
+      const doc = p.documents.find((d) => d.id === cmd.doc)
+      if (!doc) throw new VivaError('材料未找到。')
+      p.documents = p.documents.filter((d) => d !== doc)
+      await reindex(p, runtime)
+      record(p, a, '移除材料', doc.name)
+      break
+    }
+    case 'review':
+      await run(p, cmd.focus ?? '', runtime)
+      if (cmd.live && !p.trace.some((t) => t.mode === 'model' && t.stage !== '主评委规划'))
+        notice = '外部评审未获得有效引文，已保留本地分析。'
+      record(
+        p,
+        a,
+        '完成评审',
+        `${p.issues.length} 条问题 · ${p.trace.filter((t) => t.mode === 'model' && t.stage !== '主评委规划').length} 位模型评委通过引用校验`,
+      )
+      break
+    case 'challenge':
+      if (!locate(p.documents, cmd.ref)) throw new VivaError('请选择有效的材料片段。')
+      if (p.issues.length >= 60) throw new VivaError('本版最多保留 60 个问题。')
+      p.issues.unshift({
+        id: newId(),
+        title: cmd.question.slice(0, 26),
+        role: cmd.role,
+        origin: 'team',
+        question: cmd.question,
+        why: '来自项目成员的追问。',
+        advice: '请引用材料、解释依据和适用范围。',
+        risk: 'normal',
+        status: 'open',
+        revision: p.revision,
+        refs: [cmd.ref],
+      })
+      record(p, a, '新增追问', cmd.question)
+      break
+    case 'answer': {
+      if (p.answers.length >= 250)
+        throw new VivaError('本项目已记录 250 轮回答，请导出记录再新建项目。')
+      const issue = p.issues.find((x) => x.id === cmd.issue && x.revision === p.revision)
+      if (!issue) throw new VivaError('问题版本已变化，请重新选择。', 409)
+      if (cmd.refs.some((r) => !locate(p.documents, r)))
+        throw new VivaError('引用的材料位置已失效。')
+      const f = await judgeAnswer(p, issue, cmd.body, unique(cmd.refs), cmd.amend, {
+        client: runtime.client,
+        signal: runtime.signal,
+        emit: runtime.emit ?? (() => {}),
+      })
+      const proofs = f.refs
+        .map((r) => locate(p.documents, r)!)
+        .map((x) => ({
+          file: x.file,
+          label: x.label,
+          excerpt: excerpt(x.text, issue.question + ' ' + cmd.body, 320),
+        }))
+      const question = lastQuestion(p, issue)
+      p.answers.push({
+        ...f,
+        id: newId(),
+        role: issue.role,
+        by: a.id,
+        name: a.name,
+        at: Date.now(),
+        issue: issue.id,
+        issueTitle: issue.title,
+        duration: cmd.duration,
+        question,
+        body: cmd.body,
+        revisionNumber: p.revision,
+        proofs,
+      })
+      issue.status = f.status
+      if (cmd.live && f.mode === 'rule') notice = '本轮采用本地规则复核。'
+      record(p, a, cmd.amend ? '提交修订' : '回答追问', issue.title)
+      break
+    }
+    case 'invite':
+      effect = () => {
+        code = invite(db, p, a, now)
+      }
+      record(p, a, '生成邀请', '24 小时内单次使用')
+      break
+    case 'revoke':
+      effect = () => personChange(db, p, cmd.user, a)
+      record(p, a, '移除成员', roster.find((x) => x.id === cmd.user)?.name ?? '')
+      break
+    case 'task': {
+      assertMember(cmd.owner)
+      if (p.tasks.length >= 200) throw new VivaError('本项目已有 200 个任务。')
+      if (cmd.issue && !p.issues.some((q) => q.id === cmd.issue))
+        throw new VivaError('找不到对应问题。')
+      p.tasks.unshift({
+        id: newId(),
+        title: cmd.title,
+        owner: cmd.owner,
+        state: 'todo',
+        at: now,
+        createdBy: a.id,
+        notes: [],
+        issue: cmd.issue,
+        revision: p.revision,
+      })
+      record(p, a, '安排整改', cmd.title)
+      break
+    }
+    case 'taskEdit': {
+      const t = p.tasks.find((t) => t.id === cmd.task)
+      if (!t) throw new VivaError('任务不存在。')
+      if (cmd.owner) {
+        assertMember(cmd.owner)
+        t.owner = cmd.owner
+      }
+      if (cmd.state) {
+        if (cmd.state === 'done' && t.state !== 'verify')
+          throw new VivaError('先提交复核再确认完成。')
+        if (cmd.state === 'done' && roster.length > 1 && t.owner === a.id)
+          throw new VivaError('请让另一位队友完成复核。')
+        t.state = cmd.state
+      }
+      if (cmd.note) {
+        if (t.notes.length >= 60) throw new VivaError('本条任务已记录 60 条讨论。')
+        t.notes.push({ by: a.name, at: now, text: cmd.note })
+      }
+      record(
+        p,
+        a,
+        cmd.state
+          ? { todo: '重新打开', verify: '提交复核', done: '复核通过' }[cmd.state]
+          : cmd.owner
+            ? '调整负责人'
+            : '添加讨论',
+        t.title,
+      )
+      break
+    }
+    case 'share':
+      effect = () => publish(db, p, a, cmd.title, cmd.description, now)
+      record(p, a, '分享项目摘要', cmd.title)
+      break
+  }
+  runtime.signal.throwIfAborted()
+  transaction(db, () => {
+    if (!p.id) throw new VivaError('项目无效。')
+    // 先校验乐观锁，再一并写入邀请、成员、公开摘要等关系表。
+    if (cmd.op === 'revoke') {
+      effect?.()
+      save(db, p, a)
+    } else {
+      save(db, p, a)
+      effect?.()
+    }
+  })
+  return { pid: cmd.op === 'archive' ? undefined : p.id, invite: code, notice }
+}
+
+export async function execute(
+  db: DB,
+  token: string,
+  cmd: Command,
+  rt: Runtime,
+): Promise<{ token: string; state: Snapshot }> {
+  const now = Date.now()
+  let actor = identify(db, token, now)
+  if (!actor) {
+    if (cmd.op !== 'open') throw new VivaError('会话到期，请刷新页面。', 401)
+    token = guest(db, now)
+    actor = identify(db, token, now)!
+  }
+  if ('live' in cmd && cmd.live && !rt.client)
+    throw new VivaError('模型尚未启用。可以先进行本地评审。', 409)
+  let pid, code, notice
+  switch (cmd.op) {
+    case 'open':
+      pid = cmd.pid
+      break
+    case 'login':
+    case 'register':
+    case 'logout':
+      token = await authenticate(db, actor, token, cmd, now)
+      actor = identify(db, token, now)!
+      break
+    case 'rename':
+      mustAccount(actor)
+      db.prepare('UPDATE people SET name=? WHERE id=?').run(cmd.name, actor.id)
+      actor.name = cmd.name
+      break
+    case 'example':
+    case 'create': {
+      if (cmd.op === 'example') {
+        const existing = db
+          .prepare(
+            "SELECT id FROM projects WHERE author=? AND archived=0 AND json_extract(body,'$.sample')=? ORDER BY updated DESC LIMIT 1",
+          )
+          .get(actor.id, cmd.sample)
+        if (existing) {
+          pid = String(existing.id)
+          break
+        }
+      }
+      const p: Project =
+        cmd.op === 'example'
+          ? exampleProject(cmd.sample, actor.id, now)
+          : {
+              id: newId(),
+              creator: actor.id,
+              title: cmd.title,
+              category: cmd.category || '其他项目',
+              about: cmd.about,
+              created: now,
+              updated: now,
+              version: 1,
+              revision: 1,
+              documents: normalizeDocs(cmd.docs, now),
+              issues: [],
+              answers: [],
+              tasks: [],
+              activity: [],
+              trace: [],
+            }
+      validateDocs(p.documents)
+      if (p.documents.length) await run(p, '', { ...rt, client: undefined })
+      record(p, actor, cmd.op === 'example' ? '开启案例' : '创建项目', p.title)
+      insertProject(db, p)
+      pid = p.id
+      break
+    }
+    case 'join':
+      pid = join(db, actor, cmd.code, now)
+      break
+    case 'star':
+    case 'comment':
+    case 'unshare':
+    case 'removeComment': {
+      const a = actor
+      transaction(db, () => boardAction(db, a, cmd, now))
+      break
+    }
+    default: {
+      const project = getProject(db, actor, cmd.pid)
+      const result = await mutate(db, actor, project, cmd, rt)
+      pid = result.pid
+      code = result.invite
+      notice = result.notice
+    }
+  }
+  return {
+    token,
+    state: { ...snapshot(db, actor, pid), invite: code, notice, live: rt.live, gated: rt.gated },
+  }
+}
