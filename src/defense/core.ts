@@ -120,6 +120,7 @@ export type Issue = {
   advice: string
   refs: LinkRef[]
   check?: Check
+  quote?: string
   origin: 'model' | 'rule' | 'example' | 'team'
   risk: 'high' | 'normal'
   status: Status
@@ -165,6 +166,11 @@ export type Person = { id: string; name: string }
 export type Actor = Person & { guest: boolean; handle?: string }
 export type Activity = { at: number; by: string; event: string; detail: string }
 export type Trace = {
+  tokens?: number
+  elapsedMs?: number
+  tool?: 'lookup' | 'recompute' | 'compare'
+  channel?: 'native' | 'structured' | 'local'
+  query?: string
   stage: string
   info: string
   mode: 'rule' | 'model' | 'fallback' | 'example'

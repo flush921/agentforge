@@ -166,7 +166,7 @@ export function ProjectPage() {
 }
 
 function Overview() {
-  const { route, show } = useViva()
+  const { route, show, state } = useViva()
   const p = useProject()
   const [filter, choose] = useState<'all' | 'open' | 'done'>('all')
   const [query, find] = useState('')
@@ -203,7 +203,7 @@ function Overview() {
           </button>
           <button className="btn primary" onClick={() => show(<ReviewForm />)}>
             <ScanSearch size={17} />
-            发起评审
+            {state.live ? 'AI 深度评审' : '发起评审'}
           </button>
         </div>
       </section>
@@ -341,7 +341,12 @@ function Detail({ q }: { q: Issue }) {
         </h3>
         <To path={pathFor(p.id, 'graph', q.id)}>查看图谱</To>
       </div>
-      <Citations refs={q.refs} query={q.question} />
+      {q.quote && (
+        <div className="callout">
+          <strong>首条依据已匹配</strong>　「{q.quote}」
+        </div>
+      )}
+      <Citations refs={q.refs} query={q.quote || q.question} />
       {q.check && <Calculation check={q.check} />}
       <details className="more">
         <summary>查看答题提示</summary>
@@ -352,12 +357,33 @@ function Detail({ q }: { q: Issue }) {
 }
 function TraceDialog() {
   const p = useProject()
+  const metered = p.trace.filter((t) => t.tokens !== undefined)
+  const native = p.trace.filter((t) => t.channel === 'native' && t.tool).length
+  const accepted = p.trace.filter((t) => t.mode === 'model' && t.stage !== '主评委规划').length
   return (
     <Modal
       title="评审过程"
       desc={'材料 V' + p.revision + ' · ' + (p.lastRun ? fmt(p.lastRun, true) : '暂无记录')}
       width={640}
     >
+      <div className="callout gray trace-intro">
+        {metered.length ? (
+          <>
+            <strong>通过原文校验的模型评委 {accepted} / 3</strong>
+            <p>
+              原生工具调用 {native} 次，已返回用量的步骤合计{' '}
+              {metered.reduce((n, t) => n + t.tokens!, 0).toLocaleString('zh-CN')}{' '}
+              Token。耗时按步骤显示，三席可同时工作。
+            </p>
+          </>
+        ) : (
+          <p>
+            {p.trace.some((t) => t.mode === 'fallback')
+              ? '本次没有获得可核验的模型输出，以下采用本地取证。'
+              : '本次使用本地检索、复算与提问规则，未请求外部模型。'}
+          </p>
+        )}
+      </div>
       <div className="timeline">
         {p.trace.map((t, i) => (
           <div key={i}>
@@ -371,8 +397,25 @@ function TraceDialog() {
               >
                 {modes[t.mode]}
               </span>
+              {t.channel && (
+                <small>
+                  {{ native: '工具调用', structured: '结构化计划', local: '本地策略' }[t.channel]}
+                </small>
+              )}
+              {t.elapsedMs !== undefined && (
+                <small>
+                  {t.elapsedMs < 1000
+                    ? t.elapsedMs + ' ms'
+                    : (t.elapsedMs / 1000).toFixed(1) + ' s'}
+                </small>
+              )}
             </div>
             <p>{t.info}</p>
+            {t.tool && (
+              <p>
+                <code>{t.tool}</code>　{t.query}
+              </p>
+            )}
             {!!t.refs.length && <Citations refs={t.refs} compact />}
           </div>
         ))}
@@ -383,7 +426,7 @@ function TraceDialog() {
 
 function ReviewForm() {
   const { state, run, show, busy } = useViva()
-  const [live, select] = useState(false)
+  const [live, select] = useState(state.live)
   const [access, set] = useState('')
   return (
     <Modal

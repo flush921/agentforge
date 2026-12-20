@@ -115,9 +115,14 @@ const queries = {
   tech: '架构 技术 方案 模型 方法 工具 性能 失败 安全 数据 代码 实现 优化 算法 测试 对照 系统',
   product: '用户 产品 需求 使用 场景 推广 试点 目标 效果 问题 价值 创新 损失 体验 解决 反馈 成本',
 }
-export function roleContext(project: Project, role: Role, focus = '') {
-  const parts = passages(project.documents)
-  const ranked = indexOfEvidence(parts)(focus + ' ' + queries[role] + ' ' + project.about, 10, true)
+export function roleContext(
+  project: Project,
+  role: Role,
+  focus = '',
+  parts = passages(project.documents),
+  search = indexOfEvidence(parts),
+) {
+  const ranked = search(focus + ' ' + queries[role] + ' ' + project.about, 10, true)
   return unique([
     ...ranked.slice(0, 6),
     ...project.documents.map((d) => parts.find((p) => p.doc === d.id)!),
@@ -320,7 +325,7 @@ export function localReview(project: Project, focus = '') {
   }
   for (const role of ['data', 'tech', 'product'] as const) {
     if (issues.some((q) => q.role === role)) continue
-    const support = roleContext(project, role, focus)
+    const support = roleContext(project, role, focus, parts, search)
     const p = support[0]!
     const claim = firstClaim(p)
     if (role === 'data' && evidence[0]) {

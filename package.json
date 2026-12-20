@@ -16,6 +16,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
+    "verify:provider": "vitest run --config vitest.live.config.mts src/server/viva/provider.live.ts",
     "smoke:live": "vitest run --config vitest.live.config.mts",
     "eval:route": "vitest run --config vitest.live.config.mts src/server/live/route-eval.live.ts",
     "eval:cost": "vitest run --config vitest.live.config.mts src/server/live/cost-sample.live.ts",

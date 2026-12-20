@@ -94,6 +94,30 @@ export function createLiveClient(env: Env, model?: LanguageModel): LlmClient {
 
   return {
     mode: 'live',
+    async invokeTools({ instructions, prompt, tools, signal }) {
+      const turn = streamText({
+        model: selectedModel,
+        instructions,
+        prompt,
+        tools,
+        toolChoice: 'required',
+        stopWhen: isStepCount(1),
+        temperature: 0.1,
+        maxOutputTokens: 720,
+        abortSignal: signal,
+        timeout: { totalMs: 16000 },
+        maxRetries: 0,
+        providerOptions: { llm: { thinking: { type: 'disabled' } } },
+        onError: () => {},
+      })
+      let usage: Usage = { inputTokens: 0, outputTokens: 0 }
+      for await (const part of turn.stream) {
+        if (part.type === 'error') throw part.error
+        if (part.type === 'abort') throw abortPartError(signal)
+        if (part.type === 'finish') usage = mapUsage(part.totalUsage)
+      }
+      return usage
+    },
     async generateJson(req) {
       const result = streamText({
         model: selectedModel,

@@ -1,0 +1,33 @@
+{
+  "synthetic": true,
+  "at": "2026-12-20T11:21:55.376Z",
+  "attempts": 5,
+  "statuses": [200, 200, 200, 200, 200],
+  "ms": 3071,
+  "native": ["lookup", "recompute", "lookup"],
+  "actions": [
+    {
+      "channel": "native",
+      "tool": "lookup",
+      "fragments": 3
+    },
+    {
+      "channel": "native",
+      "tool": "recompute",
+      "fragments": 3
+    },
+    {
+      "channel": "native",
+      "tool": "lookup",
+      "fragments": 3
+    }
+  ],
+  "primary": ["tech", "data"],
+  "verified": true,
+  "reviewReportedTokens": 2350,
+  "computed": [85, 100],
+  "feedback": "model",
+  "verdict": "revised",
+  "proofs": 3,
+  "stageCount": 11
+}

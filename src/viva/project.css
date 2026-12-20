@@ -1068,3 +1068,16 @@ a.crumb:hover,
     gap: 2px;
   }
 }
+.trace-intro {
+  margin-bottom: 21px;
+}
+.timeline .row {
+  flex-wrap: wrap;
+}
+.timeline code {
+  font-size: 12px;
+  color: var(--accent);
+  background: #e8f4f0;
+  padding: 3px 5px;
+  border-radius: 6px;
+}

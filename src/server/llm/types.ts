@@ -1,6 +1,7 @@
 import 'server-only'
 
 import type { ToolName, Usage } from '@/lib/contracts/common'
+import type { ToolSet } from 'ai'
 
 export type LlmKind = 'generate' | 'assess' | 'plan' | 'review' | 'judge' | 'align'
 
@@ -37,6 +38,13 @@ export type AgentStreamPart =
 
 export interface LlmClient {
   mode: 'mock' | 'live'
+  /** Run one planning step. The caller defines and bounds the request-scoped tools. */
+  invokeTools?: (input: {
+    instructions: string
+    prompt: string
+    tools: ToolSet
+    signal: AbortSignal
+  }) => Promise<Usage>
   generateJson(req: LlmJsonRequest): Promise<LlmJsonResult>
   streamAgent(req: AgentLlmRequest): AsyncIterable<AgentStreamPart>
 }
