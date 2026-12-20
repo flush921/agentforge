@@ -137,7 +137,7 @@ function Movie({ url, parts, n }: { url: string; parts: Part[]; n: number }) {
           (p, i) =>
             cue(p.at ?? 0) +
             ' --> ' +
-            cue(Math.min((p.at ?? 0) + 4, parts[i + 1]?.at ?? Infinity)) +
+            cue(p.until ?? Math.min((p.at ?? 0) + 4, parts[i + 1]?.at ?? Infinity)) +
             '\n' +
             p.text.replace(/-->/g, '→').replace(/</g, '&lt;') +
             '\n',

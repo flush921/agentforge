@@ -1011,3 +1011,60 @@ a.crumb:hover,
     display: none;
   }
 }
+
+.groups-check {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  max-height: 310px;
+  overflow-y: auto;
+}
+.groups-check > .row {
+  font-size: 14px;
+}
+.scope-bar {
+  display: grid;
+  grid-template-columns: minmax(62px, 1.2fr) minmax(38px, 1.6fr) minmax(66px, 0.92fr) minmax(
+      50px,
+      0.6fr
+    );
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 8px;
+  font-size: 13px;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.scope-bar[aria-pressed='true'],
+.scope-bar:hover {
+  background: #dff1e9;
+  color: var(--accent);
+}
+.scope-bar span:nth-child(3),
+.scope-bar strong {
+  text-align: right;
+}
+.scope-track {
+  height: 11px;
+  background: #cfdfd9;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.scope-track i {
+  display: block;
+  background: #2c9478;
+  height: 100%;
+  border-radius: 4px;
+}
+@media (max-width: 500px) {
+  .scope-bar {
+    font-size: 12px;
+    gap: 5px;
+    padding-inline: 3px;
+  }
+  .groups-check .row {
+    gap: 2px;
+  }
+}

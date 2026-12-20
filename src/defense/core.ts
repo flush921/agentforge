@@ -75,6 +75,7 @@ const partSchema = z.object({
   text: z.string().trim().min(1).max(8000),
   page: z.number().int().positive().max(100000).optional(),
   at: z.number().finite().min(0).max(360000).optional(),
+  until: z.number().finite().positive().max(360000).optional(),
 })
 export type Part = z.infer<typeof partSchema>
 export const documentInput = z.object({
@@ -90,10 +91,24 @@ export const linkSchema = z.object({ doc: id, n: z.number().int().min(0).max(499
 export type LinkRef = z.infer<typeof linkSchema>
 export const keyOf = (r: LinkRef) => r.doc + '#' + r.n
 export const refOf = ({ doc, n }: LinkRef): LinkRef => ({ doc, n })
-export type Check =
-  | { kind: 'accuracy' }
-  | { kind: 'cost' }
-  | { kind: 'fraction' | 'reduction'; a: number; b: number; claim?: number; unit: string }
+export type Counter = { a: number; b: number }
+export type Observation = Counter & {
+  label: string
+  rows: number
+  source: LinkRef
+}
+export type RatioCheck = Counter & {
+  kind: 'fraction' | 'reduction'
+  claim?: number
+  unit: string
+  metric?: string
+  method?: 'sum' | 'predictions' | 'sentence'
+  sources?: LinkRef[]
+  groups?: Observation[]
+  rows?: number
+  digits?: number
+}
+export type Check = { kind: 'accuracy' } | { kind: 'cost' } | RatioCheck
 export type Status = 'open' | 'refine' | 'justified' | 'revised'
 export const verdicts = { open: '待回应', refine: '待补证', justified: '已澄清', revised: '已修订' }
 export type Issue = {

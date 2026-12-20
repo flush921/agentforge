@@ -5,6 +5,7 @@ import {
   type Passage,
   type Check,
   type Feedback,
+  type RatioCheck,
   type LinkRef,
   refOf,
   newId,
@@ -13,6 +14,7 @@ import {
   keyOf,
 } from './core'
 import { indexOfEvidence, unique, excerpt, tokens } from './retrieve'
+import { tabulate, rowsOf } from './tables'
 import { forgeQuestions } from './examples'
 import { calculate, pct, toolSummary } from './numbers'
 
@@ -67,38 +69,9 @@ export type Computable = { kind: 'fraction' | 'reduction'; a: number; b: number;
 // 只对识别出明确分子、分母或前后值的语句做运算。百分比本身不作为另一条原始观测。
 export function inferPair(input: string): Computable | null {
   const s = norm(input)
-  const rows = input
-    .normalize('NFKC')
-    .split(/\r?\n/)
-    .map((l) => l.split(/[,，|\t]/).map((v) => v.trim()))
-  if (rows.length >= 2) {
-    const h = rows[0]!,
-      values = rows[1]!
-    for (const kind of ['fraction', 'reduction'] as const) {
-      const i = h.findIndex((v) =>
-        kind === 'fraction'
-          ? /^(正确|通过|成功|命中|correct|success)/i.test(v)
-          : /^(优化后|之后|after)/i.test(v),
-      )
-      const j = h.findIndex((v) =>
-        kind === 'fraction'
-          ? /^(总数|总量|总样本|样本数|total)/i.test(v)
-          : /^(优化前|之前|baseline|before)/i.test(v),
-      )
-      if (
-        i >= 0 &&
-        j >= 0 &&
-        i !== j &&
-        values[i] &&
-        values[j] &&
-        /^\d+(\.\d+)?$/.test(values[i]!) &&
-        /^\d+(\.\d+)?$/.test(values[j]!)
-      ) {
-        const a = Number(values[i]),
-          b = Number(values[j])
-        if (calculate(kind, a, b) !== null) return { kind, a, b, unit: '' }
-      }
-    }
+  if (rowsOf(input)) {
+    const table = tabulate([{ text: input, file: '', label: '', doc: 'source', n: 0 }])
+    if (table) return { kind: table.kind, a: table.a, b: table.b, unit: table.unit }
   }
   for (const [re, kind, reverse] of [
     [div1, 'fraction', true],
@@ -158,6 +131,86 @@ function firstClaim(p: Passage) {
   const s = excerpt(p.text, queries.product + ' ' + queries.tech, 80)
   return (s.split(/[。\n！？]/).find((x) => x.trim().length > 7) || s).slice(0, 54)
 }
+type Finding = { p: Passage; parts: Passage[]; pair: RatioCheck }
+function observations(parts: Passage[], p: Project) {
+  const found: Finding[] = []
+  for (const document of p.documents) {
+    if (document.kind === 'code') continue
+    const group = parts.filter((x) => x.doc === document.id)
+    const first = group[0]
+    if (!first) continue
+    const series = tabulate(group)
+    if (series) {
+      found.push({ p: first, parts: group, pair: series })
+      continue
+    }
+    // An invalid or partially read table must not silently become a calculation on row 1.
+    if (
+      document.kind === 'data' &&
+      (/\.(?:csv|tsv|json)$/i.test(document.name) || group.some((x) => /含表头/.test(x.label)))
+    )
+      continue
+    const items = group.flatMap((x) => {
+      const pair = inferPair(x.text)
+      return pair ? [{ x, pair }] : []
+    })
+    for (const { x, pair } of items) {
+      const related = items
+        .filter((t) => t.pair.kind === pair.kind && t.pair.unit === pair.unit)
+        .slice(0, 8)
+      const near = related.length > 1 && related.some((t) => t.x === x)
+      const source = near ? related.map((t) => t.x) : [x]
+      found.push({
+        p: x,
+        parts: [x, ...source],
+        pair: {
+          ...pair,
+          method: 'sentence',
+          sources: [refOf(x)],
+          groups: near
+            ? related.map((t) => ({
+                a: t.pair.a,
+                b: t.pair.b,
+                rows: 1,
+                label: t.x.label,
+                source: refOf(t.x),
+              }))
+            : undefined,
+        },
+      })
+    }
+  }
+  return found
+}
+function topic(t: string) {
+  if (/问卷|回收/.test(t)) return '回收'
+  if (/节水|用水量|耗水/.test(t)) return '用水'
+  if (/时延|延迟|时间|耗时|毫秒|分钟/.test(t)) return '耗时'
+  if (/命中|准确率|正确率|识别|分类|正确|预测|correct|accuracy/i.test(t)) return '正确'
+  return ''
+}
+function rankFor(v: { metric: string; kind: string; p: Passage }, evidence: Finding[]) {
+  const goal = topic(v.metric) || topic(v.p.text.slice(0, 80))
+  const tokensInClaim = new Set(tokens(v.p.text.slice(0, 300)))
+  const all = evidence
+    .filter((x) => x.pair.kind === v.kind)
+    .map((item) => {
+      const probable = topic(item.pair.metric ?? '') || topic(item.p.text.slice(0, 180))
+      const common = new Set(
+        tokens(item.p.text.slice(0, 300)).filter((w) => tokensInClaim.has(w) && !/^\d/.test(w)),
+      )
+      const score =
+        (goal && goal === probable ? 12 : 0) +
+        (keyOf(item.p) === keyOf(v.p) ? 10 : 0) +
+        Math.min(8, common.size) +
+        (item.pair.method === 'sum' || item.pair.method === 'predictions' ? 2 : 0)
+      return { item, score, compatible: !goal || !probable || goal === probable }
+    })
+  return all
+    .filter((x) => x.compatible)
+    .sort((a, b) => b.score - a.score)
+    .map((x) => x.item)
+}
 export function localReview(project: Project, focus = '') {
   const parts = passages(project.documents),
     issues = forgeQuestions(project)
@@ -188,9 +241,7 @@ export function localReview(project: Project, focus = '') {
       revision: project.revision,
     })
   }
-  const evidence = parts
-    .map((p) => ({ p, pair: inferPair(p.text) }))
-    .filter((x): x is { p: Passage; pair: Computable } => !!x.pair)
+  const evidence = observations(parts, project)
   const values = parts.flatMap((p) => claims(p.text).map((c) => ({ ...c, p })))
   if (focus) {
     const matched = search(focus, 3, true)
@@ -224,20 +275,33 @@ export function localReview(project: Project, focus = '') {
           'high',
         )
       }
-      const pairs = evidence.filter((e) => e.pair.kind === v.kind)
+      const pairs = rankFor(v, evidence)
       const one = pairs[0]
       if (one) {
-        const check: Check = { ...one.pair, claim: v.number }
+        const check: Check = { ...one.pair, claim: v.number, metric: v.metric, digits: v.digits }
         const observed = calculate(one.pair.kind, one.pair.a, one.pair.b)!
         const same = Math.abs(observed * 100 - v.number) <= 0.500001 * 10 ** -v.digits
         const title = same ? v.metric + '适用于哪些样本？' : v.metric + '与原始计数是否一致？'
+        const alternate = one.pair.groups
+          ?.slice()
+          .sort((a, b) => Math.abs(b.a / b.b - observed) - Math.abs(a.a / a.b - observed))
+          .find((x) => Math.abs(calculate(v.kind, x.a, x.b)! - observed) > 0.01)
+        const context = alternate
+          ? `若只看「${alternate.label}」，按同一公式是 ${pct(calculate(v.kind, alternate.a, alternate.b)!)}。请解释样本构成，明确能对外使用的表述。`
+          : ''
+        const intro =
+          check.method === 'predictions'
+            ? `逐行比对 ${check.rows} 组标注和预测`
+            : check.method === 'sum'
+              ? `汇总 ${check.rows} 行原始计数`
+              : '提取到一组候选数字'
         add(
           'data',
           title,
           `你们写到“${v.metric} ${v.number}%”。按「${one.p.file}」中的数值试算是 ${pct(observed)}。${same ? '这组样本能代表哪些用户和环境？' : '两处是否为同一批样本？请解释分母和适用条件。'}`,
-          '从材料提取了一组候选数字。需先确认指标、单位与范围是否相同。',
+          intro + '。' + (context || '需先确认指标、单位与范围是否相同。'),
           '结合原始计数给出计算方式，说明样本范围和排除项。',
-          [v.p, ...pairs.slice(0, 3).map((x) => x.p)],
+          [v.p, ...one.parts, ...pairs.slice(1, 3).map((x) => x.p)],
           check,
           same ? 'normal' : 'high',
         )
@@ -267,7 +331,7 @@ export function localReview(project: Project, focus = '') {
         `在「${e.p.file}」里，${e.pair.a} 和 ${e.pair.b} 两个数各采用什么口径？能推到其他场景吗？`,
         '提取到了可以试算的数值，但口径仍需要人为确认。',
         '解释两个观测值的来源与单位，并给出无法推广的边界。',
-        [e.p, p],
+        [...e.parts, p],
         e.pair,
       )
     } else if (role === 'data')
@@ -355,11 +419,16 @@ export function evaluate(
       )
   } else if (q.check) {
     const pair = q.check
-    const result = pct(calculate(pair.kind, pair.a, pair.b)!)
+    const observed = calculate(pair.kind, pair.a, pair.b)!
+    const supported = pair.sources?.length
+      ? pair.sources.some((s) => refs.some((r) => keyOf(s) === keyOf(r)))
+      : norm(evidence).includes(String(pair.a)) && norm(evidence).includes(String(pair.b))
+    const exactClaim = Array.from(input.matchAll(/(?<![\d.-])(-?\d{1,5}(?:\.\d+)?)%/g)).some(
+      (m) => Math.abs(Number(m[1]) - observed * 100) <= 0.050001,
+    )
     if (
-      !norm(evidence).includes(String(pair.a)) ||
-      !norm(evidence).includes(String(pair.b)) ||
-      !input.includes(result) ||
+      !supported ||
+      !exactClaim ||
       !/(样本|试点|仅|只|范围|场景|条件|不能|限于|这批|分母|边界|期间)/.test(input)
     )
       return needs(
@@ -368,11 +437,22 @@ export function evaluate(
       )
     if (
       pair.claim !== undefined &&
-      Math.abs(pair.claim - parseFloat(result)) > 0.5 &&
+      Math.abs(pair.claim - observed * 100) > 0.500001 * 10 ** -(pair.digits ?? 0) &&
       !amend &&
       !/(不同|另一个|两组|另一次|不一致|更正|修正|改为|应为|撤回)/.test(input)
     )
       return needs('两处数字依然存在差异。', '请说明是否来自不同观测，或明确修订原来的陈述。')
+    if (
+      pair.groups?.length &&
+      !(
+        pair.groups.some(
+          (g) =>
+            input.includes(norm(g.label)) ||
+            (input.includes(pct(calculate(pair.kind, g.a, g.b)!)) && g.a / g.b !== pair.a / pair.b),
+        ) || /(综合|合计|加权|按组|分组|全量|整体|总体|总样本|其中|场景|安静|嘈杂)/.test(input)
+      )
+    )
+      return needs('还需要解释分组差异。', '请比较两个子组的结果，并说明汇总数字能否代表各个场景。')
   } else {
     const common = new Set(tokens(evidence))
     const matches = new Set(tokens(body).filter((w) => w.length > 1 && common.has(w)))

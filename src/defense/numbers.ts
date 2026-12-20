@@ -58,12 +58,25 @@ export function toolSummary(check?: Check) {
       const value = calculate(check.kind, check.a, check.b)
       if (value === null) return '分母或范围异常，需核查数据。'
       return (
+        (check.method === 'sum'
+          ? '共汇总 ' + check.rows + ' 行计数。'
+          : check.method === 'predictions'
+            ? '逐行匹配 ' + check.rows + ' 组标注。'
+            : '') +
         (check.kind === 'fraction'
           ? `${check.a} ÷ ${check.b}`
           : `(${check.b} − ${check.a}) ÷ ${check.b}`) +
         ' = ' +
         pct(value) +
-        (check.claim !== undefined ? '，材料写作 ' + check.claim + '%。请核对样本和单位。' : '。')
+        (check.claim !== undefined ? '，材料写作 ' + check.claim + '%。请核对样本和单位。' : '。') +
+        (check.groups?.length
+          ? '分组结果为 ' +
+            check.groups
+              .slice(0, 8)
+              .map((g) => g.label + ' ' + pct(calculate(check.kind, g.a, g.b)!))
+              .join('、') +
+            '。'
+          : '')
       )
     }
   }

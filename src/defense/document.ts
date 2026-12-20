@@ -1,4 +1,5 @@
 import { type Draft, type Part, VivaError } from './core'
+import { tableParts } from './tables'
 const blockSize = 1100
 export function stamp(s: number) {
   const seconds = Math.max(0, Math.floor(s))
@@ -24,7 +25,7 @@ export function segments(text: string, label = '第', page?: number): Part[] {
     current = ''
   }
   for (let para of paras) {
-    if (current.length + para.length > blockSize) push()
+    if ((label === '第' && paras.length < 400) || current.length + para.length > blockSize) push()
     while (para.length > blockSize) {
       const head = para.slice(0, blockSize)
       const pos =
@@ -53,8 +54,20 @@ export function subtitles(text: string): Part[] {
     )
     if (!match) continue
     const clean = match[3]!.replace(/<[^>]*>/g, '').trim()
-    const at = seconds(match[1]!)
-    if (clean) out.push({ label: stamp(at) + ' – ' + stamp(seconds(match[2]!)), text: clean, at })
+    const at = seconds(match[1]!),
+      until = seconds(match[2]!)
+    if (
+      at >= until ||
+      until > 360000 ||
+      [match[1]!, match[2]!].some((t) =>
+        t
+          .split(':')
+          .slice(-2)
+          .some((x) => Number(x.replace(',', '.')) >= 60),
+      )
+    )
+      throw new VivaError('字幕时间不合法，请检查起止点。')
+    if (clean) out.push({ label: stamp(at) + ' – ' + stamp(until), text: clean, at, until })
   }
   if (!out.length) throw new VivaError('没有识别到有效的 SRT / VTT 时间轴。')
   return out
@@ -73,10 +86,32 @@ export function scrub(input: string) {
       '[已遮盖私钥]',
     )
 }
+function codeParts(text: string) {
+  const lines = text.split(/\r?\n/)
+  const out: Part[] = []
+  for (let i = 0; i < lines.length;) {
+    const start = i
+    let body = lines[i++]!
+    while (i < lines.length && i - start < 36 && body.length + lines[i]!.length < 1500)
+      body += '\n' + lines[i++]
+    if (body.trim())
+      out.push(...segments(body, '第 ' + (start + 1) + (i > start + 1 ? '–' + i : '') + ' 行'))
+  }
+  return out
+}
 export function textDraft(name: string, input: string, kind: Draft['kind'] = 'text'): Draft {
   const text = scrub(input.replace(/\u0000/g, '')).trim()
   if (!text) throw new VivaError('请提供非空材料。')
-  const parts = kind === 'sub' ? subtitles(text) : segments(text)
+  if (text.length > 300000) throw new VivaError('单份材料最多 30 万字。')
+  const parts =
+    kind === 'sub'
+      ? subtitles(text)
+      : kind === 'code'
+        ? codeParts(text)
+        : kind === 'data'
+          ? (tableParts(text) ??
+            (text.length <= 7900 ? [{ label: '数据原文', text }] : segments(text, '数据原文')))
+          : segments(text)
   if (parts.length > 500 || text.length > 300000)
     throw new VivaError('单份材料限 500 个片段和 30 万字，请先节选。')
   return { name: name.trim().slice(0, 145) || '现场补充说明', kind, parts }

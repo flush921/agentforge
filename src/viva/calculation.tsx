@@ -239,6 +239,53 @@ function Trial({ check }: { check: Extract<Test, { a: number }> }) {
           </button>
         )}
       </div>
+      {check.groups && check.groups.length > 1 && (
+        <div className="groups-check">
+          <div className="row apart wrap">
+            <strong>{check.method === 'sentence' ? '对照材料中的不同场景' : '逐组核对'}</strong>
+            <small>
+              {check.method === 'predictions'
+                ? check.rows + ' 条预测，逐行核对标注'
+                : check.method === 'sum'
+                  ? check.rows + ' 行，按合计值复算'
+                  : '各自试算，不合并样本'}
+            </small>
+          </div>
+          {check.groups.map((group, i) => {
+            const ratio = calculate(check.kind, group.a, group.b)!
+            const active = Number(a) === group.a && Number(b) === group.b
+            return (
+              <button
+                key={i}
+                type="button"
+                className="scope-bar"
+                aria-pressed={active}
+                onClick={() => {
+                  setA(String(group.a))
+                  setB(String(group.b))
+                }}
+              >
+                <span title={group.label} className="clip">
+                  {group.label}
+                </span>
+                <span className="scope-track">
+                  <i style={{ width: Math.min(100, Math.abs(ratio) * 100) + '%' }} />
+                </span>
+                <span>
+                  {group.a} / {group.b}
+                </span>
+                <strong>{pct(ratio)}</strong>
+              </button>
+            )
+          })}
+          <p className="hint">
+            点击分组可代入试算。
+            {check.method === 'sum' || check.method === 'predictions'
+              ? '汇总时先加总计数，再计算比例。'
+              : '用户群体或测试条件不同，不能直接外推。'}
+          </p>
+        </div>
+      )}
       <div className="row trial">
         <label>
           {ratio ? '命中数' : '变更后'}
