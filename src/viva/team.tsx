@@ -16,6 +16,7 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { type Task } from '@/defense/core'
+import { projectAreas, type ActiveMembers } from '@/defense/presence'
 import {
   Field,
   Modal,
@@ -271,7 +272,7 @@ function TaskDetails({ task: t }: { task: Task }) {
     </Modal>
   )
 }
-export function Tasks() {
+export function Tasks({ active }: { active?: ActiveMembers['active'] }) {
   const p = useProject()
   const {
     state: { actor },
@@ -396,43 +397,53 @@ export function Tasks() {
           <h3 className="row">
             <Users size={18} />
             项目成员 · {p.members.length}
+            {active && p.members.length > 1 && <span className="chip">{active.length} 人在线</span>}
           </h3>
-          {p.members.map((m) => (
-            <div className="row" key={m.id}>
-              <Avatar name={m.name} size={36} />
-              <div className="flex1">
-                <h4>
-                  {m.name}
-                  {actor.id === m.id ? '（我）' : ''}
-                </h4>
-                <small>
-                  {p.answers.filter((a) => a.by === m.id).length} 轮回答 ·{' '}
-                  {p.tasks.filter((t) => t.owner === m.id && t.state !== 'done').length} 个待办
-                </small>
+          {p.members.map((m) => {
+            const area = active?.find((x) => x.id === m.id)?.area
+            return (
+              <div className="row" key={m.id}>
+                <Avatar name={m.name} size={36} />
+                <div className="flex1">
+                  <h4>
+                    {m.name}
+                    {actor.id === m.id ? '（我）' : ''}
+                    {area && p.members.length > 1 && (
+                      <small className="active-area">{projectAreas[area]}</small>
+                    )}
+                  </h4>
+                  <small>
+                    {p.answers.filter((a) => a.by === m.id).length} 轮回答 ·{' '}
+                    {p.tasks.filter((t) => t.owner === m.id && t.state !== 'done').length} 个待办
+                  </small>
+                </div>
+                {p.creator === m.id ? (
+                  <span className="chip gray">创建者</span>
+                ) : owned ? (
+                  <IconButton
+                    label={'移除 ' + m.name}
+                    icon={UserMinus}
+                    onClick={() =>
+                      show(
+                        <Confirm
+                          title="移除项目成员？"
+                          yes="确认移除"
+                          danger
+                          perform={() => run({ op: 'revoke', user: m.id })}
+                        >
+                          「{m.name}
+                          」会失去项目访问权限。已有任务将转交给你，尚未使用的邀请码也会撤销。
+                        </Confirm>,
+                      )
+                    }
+                  />
+                ) : null}
               </div>
-              {p.creator === m.id ? (
-                <span className="chip gray">创建者</span>
-              ) : owned ? (
-                <IconButton
-                  label={'移除 ' + m.name}
-                  icon={UserMinus}
-                  onClick={() =>
-                    show(
-                      <Confirm
-                        title="移除项目成员？"
-                        yes="确认移除"
-                        danger
-                        perform={() => run({ op: 'revoke', user: m.id })}
-                      >
-                        「{m.name}
-                        」会失去项目访问权限。已有任务将转交给你，尚未使用的邀请码也会撤销。
-                      </Confirm>,
-                    )
-                  }
-                />
-              ) : null}
-            </div>
-          ))}
+            )
+          })}
+          {p.members.length > 1 && (
+            <small>在线状态显示近 30 秒打开的项目页，仅团队可见，不同步未提交的回答。</small>
+          )}
           {actor.guest && (
             <button className="link" onClick={() => show(<Login register />)}>
               注册保留记录，邀请同伴

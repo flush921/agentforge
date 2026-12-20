@@ -61,6 +61,7 @@ import { Tasks, TaskForm } from './team'
 import { Report } from './report'
 import { Room } from './room'
 import { ChangeHint } from './changes'
+import { useTeamPresence, SyncHint } from './presence'
 
 const links = [
   ['overview', '评审台', PanelsTopLeft],
@@ -83,6 +84,7 @@ export function ProjectPage() {
   } = useViva()
   const p = useProject()
   const mine = actor.id === p.creator
+  const team = useTeamPresence()
   const archive = () =>
     show(
       <Confirm
@@ -149,6 +151,7 @@ export function ProjectPage() {
           </a>
         ))}
       </nav>
+      {team && team.version > p.version && <SyncHint />}
       {(route.tab === 'overview' || route.tab === 'files') && <ChangeHint />}
       {route.tab === 'overview' ? (
         <Overview />
@@ -159,7 +162,7 @@ export function ProjectPage() {
       ) : route.tab === 'room' ? (
         <Room />
       ) : route.tab === 'tasks' ? (
-        <Tasks />
+        <Tasks active={team?.active} />
       ) : (
         <Report />
       )}

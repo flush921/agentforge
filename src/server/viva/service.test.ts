@@ -6,6 +6,7 @@ import { templateAnswer } from '@/defense/examples'
 import { textDraft } from '@/defense/document'
 import { comparisons, revisionLimit } from '@/defense/changes'
 import { reportMarkdown } from '@/defense/report'
+import { pulse } from './presence'
 import type { LlmClient } from '../llm/types'
 
 let db: DB
@@ -138,12 +139,24 @@ describe('问辩 · 项目与会话', () => {
       })
     await a.run({ op: 'example', sample: 'water' })
     const id = a.p.id
+    const here = { op: 'pulse' as const, pid: id, area: 'room' as const }
+    expect(() => pulse(db, c.s.actor, here)).toThrow('项目')
+    expect(() => pulse(db, undefined, here)).toThrow('会话')
+    expect(pulse(db, a.s.actor, here, 0).active).toEqual([{ id: a.s.actor.id, area: 'room' }])
     await expect(
       b.run({ op: 'task', ...a.fields, title: '未授权', owner: b.s.actor.id }),
     ).rejects.toMatchObject({ status: 404 })
     const code = (await a.run({ op: 'invite', ...a.fields })).invite!
     await b.run({ op: 'join', code })
     expect(b.p.members).toHaveLength(2)
+    expect(pulse(db, b.s.actor, { ...here, area: 'tasks' }, 100)).toEqual({
+      version: b.p.version,
+      active: [
+        { id: a.s.actor.id, area: 'room' },
+        { id: b.s.actor.id, area: 'tasks' },
+      ],
+    })
+    expect(pulse(db, a.s.actor, here, 32000).active).toHaveLength(1)
     await expect(c.run({ op: 'join', code })).rejects.toThrow('无效')
     await expect(
       b.run({ op: 'share', ...b.fields, title: 'xx', description: '私有' }),
@@ -164,6 +177,7 @@ describe('问辩 · 项目与会话', () => {
     await c.run({ op: 'comment', post, body: '讲得清楚' })
     expect(c.s.posts.find((p) => p.id === post)!.comments[0]!.text).toBe('讲得清楚')
     await a.run({ op: 'revoke', ...a.fields, user: b.s.actor.id })
+    expect(() => pulse(db, b.s.actor, here)).toThrow('项目')
     await expect(b.run({ op: 'open', pid: id })).rejects.toMatchObject({ status: 404 })
     await a.run({ op: 'unshare', post })
     expect(a.s.posts.some((p) => p.id === post)).toBe(false)

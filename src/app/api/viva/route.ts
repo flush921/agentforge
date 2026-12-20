@@ -6,6 +6,8 @@ import { getEnv } from '@/server/env'
 import { getLlm } from '@/server/llm'
 import { checkAccess } from '@/server/access'
 import { checkRateLimit, getClientKey } from '@/server/rate-limit'
+import { pulseSchema } from '@/defense/presence'
+import { pulse } from '@/server/viva/presence'
 
 export const runtime = 'nodejs'
 const COOKIE = 'wenbian.session'
@@ -47,17 +49,34 @@ export async function POST(req: NextRequest) {
       req.headers.get('x-wenbian') !== '1' ||
       !req.headers.get('content-type')?.startsWith('application/json') ||
       req.headers.get('sec-fetch-site') === 'cross-site' ||
-      (origin && new URL(origin).host !== req.headers.get('host'))
+      (origin && (!URL.canParse(origin) || new URL(origin).host !== req.headers.get('host')))
     )
       throw new VivaError('请从本站操作。', 403)
-    const parsed = commandSchema.safeParse(await readBody(req))
+    const payload: unknown = await readBody(req)
+    const token = req.cookies.get(COOKIE)?.value ?? ''
+    const db = getDb()
+    const actor = identify(db, token)
+    const expected = req.headers.get('x-wenbian-actor')
+    if (expected && expected !== actor?.id) throw new VivaError('会话已变化，请刷新后再操作。', 401)
+    const key = getClientKey(req)
+    if (payload && typeof payload === 'object' && 'op' in payload && payload.op === 'pulse') {
+      const data = pulseSchema.safeParse(payload)
+      if (!data.success) throw new VivaError('项目或页面无效。')
+      const limit = checkRateLimit('run', 'presence:' + (actor?.id ?? key))
+      if (!limit.ok) throw new VivaError('同步过于频繁，请稍后重试。', 429)
+      return NextResponse.json(pulse(db, actor, data.data), { headers })
+    }
+    const parsed = commandSchema.safeParse(payload)
     if (!parsed.success) throw new VivaError('输入信息不完整或超出限制，请检查后再试。')
     const cmd = parsed.data
-    const token = req.cookies.get(COOKIE)?.value ?? ''
-    const db = getDb(),
+    // Bad optional model configuration must not disable the offline workspace.
+    let env: ReturnType<typeof getEnv> | undefined
+    try {
       env = getEnv()
+    } catch {
+      env = undefined
+    }
     const isLive = 'live' in cmd && cmd.live
-    const key = getClientKey(req)
     const restricted = ['register', 'login', 'join'].includes(cmd.op)
     const limit = checkRateLimit(
       isLive || restricted ? 'generate' : 'run',
@@ -66,12 +85,12 @@ export async function POST(req: NextRequest) {
     if (!limit.ok) throw new VivaError('操作频繁，请在 ' + limit.retryAfterSec + ' 秒后再试。', 429)
     const rt: Runtime = {
       signal: req.signal,
-      live: env.LLM_MODE === 'live',
-      gated: !!env.ACCESS_CODE,
+      live: env?.LLM_MODE === 'live',
+      gated: !!env?.ACCESS_CODE,
     }
     if (isLive) {
-      if (!identify(db, token)) throw new VivaError('会话过期，请刷新。', 401)
-      if (!rt.live) throw new VivaError('服务未配置大模型。', 409)
+      if (!actor) throw new VivaError('会话过期，请刷新。', 401)
+      if (!env || !rt.live) throw new VivaError('服务未配置大模型。', 409)
       if (checkAccess(req, env)) throw new VivaError('模型访问码未填写或不正确。', 403)
       rt.client = getLlm()
       const encoder = new TextEncoder()

@@ -18,6 +18,7 @@ import {
 import { exampleProject } from '@/defense/examples'
 import { recordChange } from '@/defense/changes'
 import { scrub } from '@/defense/document'
+import { leavePresence } from './presence'
 import { excerpt, unique } from '@/defense/retrieve'
 import { review, judgeAnswer } from './agents'
 import {
@@ -329,6 +330,8 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
       effect?.()
     }
   })
+  if (cmd.op === 'revoke') leavePresence(db, cmd.user, p.id)
+  if (cmd.op === 'archive') leavePresence(db, '', p.id)
   return { pid: cmd.op === 'archive' ? undefined : p.id, invite: code, notice }
 }
 
@@ -342,6 +345,7 @@ export async function execute(
   let actor = identify(db, token, now)
   if (!actor) {
     if (cmd.op !== 'open') throw new VivaError('会话到期，请刷新页面。', 401)
+    if (cmd.pid) throw new VivaError('会话已到期，请登录后再打开项目。', 401)
     token = guest(db, now)
     actor = identify(db, token, now)!
   }
@@ -356,6 +360,7 @@ export async function execute(
     case 'register':
     case 'logout':
       token = await authenticate(db, actor, token, cmd, now)
+      if (cmd.op === 'logout') leavePresence(db, actor.id)
       actor = identify(db, token, now)!
       break
     case 'rename':

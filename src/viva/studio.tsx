@@ -96,6 +96,13 @@ function subscribe(onChange: () => void) {
   return () => window.removeEventListener('hashchange', handler)
 }
 const readHash = () => window.location.hash
+function clearDrafts(actor: string) {
+  if (!actor) return
+  try {
+    const keys = Object.keys(sessionStorage).filter((k) => k.startsWith('wb:draft:' + actor + ':'))
+    for (const k of keys) sessionStorage.removeItem(k)
+  } catch {}
+}
 const serverHash = () => ''
 export function Studio() {
   const hash = useSyncExternalStore(subscribe, readHash, serverHash)
@@ -107,7 +114,28 @@ export function Studio() {
   const [dialog, modal] = useState<ReactNode>(null)
   const [stages, setStages] = useState<StageEvent[]>([])
   const inFlight = useRef<AbortController | null>(null)
+  const accountBus = useRef<BroadcastChannel | null>(null)
   const latest = useRef(state)
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    let bus: BroadcastChannel
+    try {
+      bus = new BroadcastChannel('wenbian-session')
+    } catch {
+      return
+    }
+    accountBus.current = bus
+    bus.onmessage = ({ data }) => {
+      if (data !== 'changed') return
+      clearDrafts(latest.current.actor.id)
+      inFlight.current?.abort()
+      window.location.reload()
+    }
+    return () => {
+      bus.close()
+      accountBus.current = null
+    }
+  }, [])
   const notify = useCallback((text?: string, error = false) => {
     setNotice(text ? { body: text, type: error ? 'error' : 'ok' } : undefined)
   }, [])
@@ -147,6 +175,10 @@ export function Studio() {
           setStages((s) => [...s, step]),
         )
         if (ctrl.signal.aborted) return
+        if (cmd.op === 'login' || cmd.op === 'logout' || cmd.op === 'register') {
+          if (latest.current.actor.id !== result.actor.id) clearDrafts(latest.current.actor.id)
+          accountBus.current?.postMessage('changed')
+        }
         latest.current = result
         setState(result)
         fail('')
@@ -160,8 +192,30 @@ export function Studio() {
           : e instanceof VivaError
             ? e.message
             : '无法连接问辩，请检查网络或本地服务后重试。'
-        if (cmd.op === 'open') fail(msg)
-        else
+        if (e instanceof VivaError && e.status === 401 && /会话/.test(msg)) {
+          clearDrafts(latest.current.actor.id)
+          latest.current = initial
+          setState(initial)
+          modal(null)
+          fail(msg)
+          return
+        }
+        if (cmd.op === 'open') {
+          if (e instanceof VivaError && e.status === 404 && cmd.pid) {
+            const old = latest.current
+            const fresh = {
+              ...old,
+              project: undefined,
+              invite: undefined,
+              projects: old.projects.filter((p) => p.id !== cmd.pid),
+              recent: old.recent.filter((a) => a.project !== cmd.pid),
+            }
+            latest.current = fresh
+            setState(fresh)
+            modal(null)
+          }
+          fail(msg)
+        } else
           setNotice({
             body: msg,
             type:
@@ -183,7 +237,7 @@ export function Studio() {
   )
   const pid = route.pid
   const refresh = useCallback(() => {
-    void run({ op: 'open', pid })
+    void run({ op: 'open', pid: latest.current.actor.id ? pid : undefined })
   }, [pid, run])
   useEffect(() => {
     if (busy || failed) return

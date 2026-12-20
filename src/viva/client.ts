@@ -32,6 +32,7 @@ export async function request(
   if (mut && !state.project) throw new VivaError('请先打开项目。')
   const p = state.project
   const headers: Record<string, string> = { 'content-type': 'application/json', 'x-wenbian': '1' }
+  if (state.actor.id) headers['x-wenbian-actor'] = state.actor.id
   if ('access' in cmd && cmd.access) headers['x-access-code'] = cmd.access
   const body = JSON.stringify({
     ...cmd,
@@ -76,7 +77,7 @@ export const initial: Snapshot = {
   live: false,
   gated: false,
 }
-export type Tab = 'overview' | 'files' | 'graph' | 'room' | 'tasks' | 'report'
+export type Tab = import('@/defense/presence').ProjectArea
 export const pathFor = (id: string, tab: Tab = 'overview', item?: string) =>
   'p/' + id + '/' + tab + (item ? '/' + item : '')
 export type Route = { section: string; pid?: string; tab: Tab; item?: string }
