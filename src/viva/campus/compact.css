@@ -111,10 +111,6 @@
   .wb-statline strong {
     font-size: 25px;
   }
-  .wb-constellation {
-    min-height: 414px;
-    aspect-ratio: auto;
-  }
   .wb-rehearsal aside .segments button {
     padding-inline: 4px;
     font-size: 12px;
@@ -313,9 +309,6 @@
   }
   .wb-space .wb-medal {
     padding: 16px;
-  }
-  .wb-node strong {
-    font-size: 13px;
   }
   .wb-heat {
     gap: 3px;
@@ -530,22 +523,6 @@
   }
   .wb-volume .wb-binding {
     width: 115px;
-  }
-  .wb-constellation {
-    min-height: 405px;
-  }
-  .wb-node {
-    width: 28%;
-    padding: 7px 5px;
-    min-height: 65px;
-    border-radius: 13px;
-  }
-  .wb-node strong,
-  .wb-node small {
-    font-size: 11.5px;
-  }
-  .wb-center-node {
-    width: 30%;
   }
   .wb-rehearsal aside > div:first-child {
     grid-template-columns: 85px minmax(0, 1fr);

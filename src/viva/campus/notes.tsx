@@ -1,4 +1,7 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
+import { noteNetwork, plain } from './note-network'
+import './note-map.css'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -57,7 +60,10 @@ import {
   usePageDraft,
   type DraftNote,
 } from './kit'
-import { fieldbook, type PageText } from './fieldbook'
+import { fieldbook } from './fieldbook'
+const NoteMap = dynamic(() => import('./note-map').then((m) => m.NoteMap), {
+  loading: () => <div className="working">正在展开关联图谱…</div>,
+})
 
 const samples = [
   [
@@ -402,7 +408,7 @@ function Reader({ n }: { n: NotebookEntry }) {
             ) : (
               <p className="hint">同一本或使用共同标签的其他笔记会出现在这里。</p>
             )}
-            <To path="notes/links">探索关联视图</To>
+            <To path={'notes/links/' + n.id}>探索关联视图</To>
           </div>
           <div className="card wb-panel stack">
             <h3>从笔记到答辩</h3>
@@ -796,13 +802,6 @@ function SampleBook({ page }: { page?: string }) {
     </div>
   )
 }
-function plain(body: string) {
-  return body
-    .replace(/^#+[^\n]*\n+/gm, '')
-    .replace(/[>_*`|]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 function readDrafts(actor: string) {
   const prefix = draftId(actor, 'note-')
   const drafts: { key: string; edit: boolean; id: string; note: DraftNote }[] = []
@@ -882,151 +881,70 @@ function DraftShelf() {
     </div>
   )
 }
-function LinksView({ notes, anchor }: { notes: NotebookEntry[]; anchor?: string }) {
+function LinksView({ anchor }: { anchor?: string }) {
+  const { state } = useViva()
   const [mode, choose] = useState<'mine' | 'sample'>(() =>
-    anchor || !notes.length ? 'sample' : 'mine',
+    anchor === 'examples' ||
+    fieldbook.some((n) => n.id === anchor) ||
+    !state.campus.notes.some((n) => !n.trash)
+      ? 'sample'
+      : 'mine',
   )
   const sample = mode === 'sample'
-  return (
-    <div className="stack">
-      <div className="row apart wrap">
-        <Segments
-          value={mode}
-          choose={choose}
-          label="关联来源"
-          items={[
-            ['mine', '我的笔记'],
-            ['sample', '示范笔记本'],
-          ]}
-        />
-        <small>
-          {sample ? '只读示范 · 不计入个人记录' : '根据标签、出处、引用和笔记本自动关联'}
-        </small>
-      </div>
-      <Constellation
-        key={mode}
-        notes={sample ? fieldbook : notes}
-        sample={sample}
-        anchorId={anchor}
-      />
-    </div>
+  const graph = useMemo(
+    () =>
+      noteNetwork(sample ? fieldbook : state.campus.notes.filter((n) => !n.trash), (page) => {
+        const ref = page.source
+        if (ref?.type === 'project') {
+          const p = state.projects.find((x) => x.id === ref.project)
+          return p && { title: p.title, path: pathFor(p.id) }
+        }
+        return sourceOf(state, ref)
+      }),
+    [state, sample],
   )
-}
-
-function noteLinks(n: PageText, notes: PageText[]) {
-  return notes
-    .filter((x) => x.id !== n.id)
-    .map((x) => {
-      const shared = x.tags.filter((t) => n.tags.includes(t))
-      const linked =
-        (x.source?.type === 'note' && x.source.note === n.id) ||
-        (n.source?.type === 'note' && n.source.note === x.id)
-      const same =
-        x.source?.type === 'project' &&
-        n.source?.type === 'project' &&
-        x.source.project === n.source.project
-      return {
-        note: x,
-        weight:
-          Number(linked) * 10 + shared.length * 2 + Number(same) * 3 + Number(x.book === n.book),
-        label: linked ? '互相关联' : same ? '同一项目' : shared[0] ? '# ' + shared[0] : '同一本',
-      }
-    })
-    .filter((x) => x.weight)
-    .sort((a, b) => b.weight - a.weight)
-}
-function Constellation({
-  notes,
-  sample,
-  anchorId,
-}: {
-  notes: PageText[]
-  sample: boolean
-  anchorId?: string
-}) {
-  const [anchor, set] = useState(anchorId ?? '')
-  const prefix = sample ? 'notes/examples/' : 'notes/'
-  const focus = notes.find((n) => n.id === anchor) ?? notes[0]
-  if (!focus)
-    return (
-      <Empty
-        icon={Network}
-        title="让笔记慢慢连起来"
-        desc="同一笔记本、共同标签、互相引用或同一项目都能建立联系。"
-      >
-        <WriterLink />
-      </Empty>
-    )
-  const related = noteLinks(focus, notes)
-  const visible = related.slice(0, 8)
+  const count = graph.vertices.filter((v) => v.page).length
   return (
-    <div className="wb-columns">
-      <section className="card wb-panel stack">
-        <div className="row apart wrap">
-          <h2>笔记关联</h2>
-          <small>点一篇相邻笔记，查看它的联系</small>
+    <div className="wb-space nm-page">
+      <div className="nm-heading">
+        <div className="row wrap">
+          <h1>笔记关联图谱</h1>
+          <small>
+            {sample ? '只读示范' : '仅自己可见'} · {count} 篇笔记
+          </small>
         </div>
-        <div className="wb-constellation">
-          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-            {visible.map(({ note }, i) => {
-              const a = (2 * Math.PI * i) / visible.length - Math.PI / 2
-              return (
-                <path
-                  key={note.id}
-                  d={`M50 50Q${50 + Math.cos(a + 0.38) * 21} ${50 + Math.sin(a + 0.38) * 21} ${50 + Math.cos(a) * 35} ${50 + Math.sin(a) * 36}`}
-                  fill="none"
-                  stroke="#a2cbbf"
-                  strokeWidth="1.8"
-                  vectorEffect="non-scaling-stroke"
-                />
-              )
-            })}
-          </svg>
-          <a className="wb-node wb-center-node" href={'#/' + prefix + focus.id}>
-            <small>打开笔记</small>
-            <strong>{focus.title}</strong>
-          </a>
-          {visible.map(({ note, label }, i) => {
-            const a = (2 * Math.PI * i) / visible.length - Math.PI / 2
-            return (
-              <button
-                className={'wb-node ink-' + note.color}
-                key={note.id}
-                style={{ left: 50 + Math.cos(a) * 35 + '%', top: 50 + Math.sin(a) * 36 + '%' }}
-                onClick={() => set(note.id)}
-              >
-                <small>{label}</small>
-                <strong>{note.title}</strong>
-              </button>
-            )
-          })}
-        </div>
-        {!related.length && (
-          <p className="hint">还没有相邻笔记。可以通过项目、标签和笔记本建立联系。</p>
-        )}
-      </section>
-      <aside className="card wb-panel stack">
-        <Field label="中心笔记">
-          <select value={focus.id} onChange={(e) => set(e.target.value)}>
-            {notes.map((n) => (
-              <option value={n.id} key={n.id}>
-                {n.title}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Tags items={focus.tags} />
-        <p className="wb-excerpt">{plain(focus.body)}</p>
-        <To path={prefix + focus.id}>查看原文</To>
-        <hr />
-        <h3>全部关联 · {related.length}</h3>
-        {related.map(({ note, label }) => (
-          <a className="wb-related" key={note.id} href={'#/' + prefix + note.id}>
-            {note.title}
-            <small>{label}</small>
-          </a>
-        ))}
-      </aside>
+        <WriterLink />
+      </div>
+      <Tabs
+        label="笔记分区"
+        links={noteTabs}
+        current="notes/links"
+        action={
+          <Segments
+            value={mode}
+            choose={choose}
+            label="关联来源"
+            items={[
+              ['mine', '个人图谱'],
+              ['sample', '示范图谱'],
+            ]}
+          />
+        }
+      />
+      {count ? (
+        <NoteMap key={mode} graph={graph} sample={sample} anchor={anchor} />
+      ) : (
+        <Empty
+          icon={Network}
+          title="从第一篇笔记开始"
+          desc="保存笔记后，标签、笔记本、来源和引用会自动连起来。"
+        >
+          <WriterLink />
+          <button type="button" className="btn" onClick={() => choose('sample')}>
+            先看示范图谱
+          </button>
+        </Empty>
+      )}
     </div>
   )
 }
@@ -1125,6 +1043,7 @@ export function Notes() {
   const [q, find] = useState('')
   const [sort, order] = useState<'latest' | 'pinned' | 'source'>('latest')
   const notes = state.campus.notes.filter((n) => !n.trash)
+  if (item === 'links') return <LinksView anchor={detail} />
   if (item === 'examples') return <SampleBook page={detail} />
   if (item === 'recover' && detail) return <Editor recover={detail} />
   if (item === 'edit' || item === 'new' || item === 'recall') {
@@ -1139,7 +1058,7 @@ export function Notes() {
       />
     )
   }
-  if (item && !['templates', 'trash', 'links', 'books', 'drafts'].includes(item)) {
+  if (item && !['templates', 'trash', 'books', 'drafts'].includes(item)) {
     const n = notes.find((n) => n.id === item)
     return n ? <Reader key={n.id} n={n} /> : <Missing path="notes" label="返回笔记" />
   }
@@ -1165,9 +1084,7 @@ export function Notes() {
                 ? '回收站'
                 : item === 'books'
                   ? '我的书架'
-                  : item === 'links'
-                    ? '想法之间的联系'
-                    : '把想法留在这里'
+                  : '把想法留在这里'
         }
         desc={
           item === 'drafts'
@@ -1196,8 +1113,6 @@ export function Notes() {
       />
       {template ? (
         <TemplateCards />
-      ) : item === 'links' ? (
-        <LinksView notes={notes} anchor={detail} />
       ) : item === 'drafts' ? (
         <DraftShelf />
       ) : item === 'books' ? (
