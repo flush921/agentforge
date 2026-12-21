@@ -8,6 +8,19 @@ function note(id: string, fields: Partial<PageText> = {}): PageText {
 }
 
 describe('笔记关联图谱', () => {
+  it('示范笔记地址互不重复，标签都有多篇笔记可读，多个笔记本之间有共同标签', () => {
+    const graph = noteNetwork(fieldbook, () => undefined)
+    expect(new Set(fieldbook.map((page) => page.id)).size).toBe(fieldbook.length)
+    const tags = graph.vertices.filter((v) => v.kind === 'tag')
+    expect(tags.every((v) => v.adjacent.size >= 2)).toBe(true)
+    const linkedBooks = new Set<string>()
+    for (const tag of tags) {
+      const books = new Set([...tag.adjacent.keys()].map((i) => graph.vertices[i]!.page!.book))
+      if (books.size > 1) for (const book of books) linkedBooks.add(book)
+    }
+    expect(linkedBooks.size).toBeGreaterThan(1)
+    expect(linkedBooks).toEqual(new Set(fieldbook.map((n) => n.book)))
+  })
   it('显示整本笔记，同一本只生成一组连线，引用和重复标签都去重', () => {
     const pages = [
       note('a', { source: { type: 'note', note: 'b' }, tags: ['图谱', '图谱'] }),

@@ -701,6 +701,8 @@ function Editor({ n, seed, recover }: { n?: NotebookEntry; seed?: string; recove
   )
 }
 
+const sampleBooks = [...new Set(fieldbook.map((n) => n.book))]
+
 function SampleBook({ page }: { page?: string }) {
   const index = fieldbook.findIndex((n) => n.id === page)
   const entry = fieldbook[index]
@@ -712,40 +714,48 @@ function SampleBook({ page }: { page?: string }) {
         <Hero
           motif="notebook"
           label="示范笔记本 · 只读"
-          title="答辩备忘录"
-          desc="从一个真实的追问开始，练习讲清技术、方案取舍和使用边界。喜欢哪种写法，可以存一份副本再修改。"
+          title="答辩手记"
+          desc={`${sampleBooks.length} 本示范笔记本，共 ${fieldbook.length} 篇。挑一个追问，沿着标签找相关的试验和讲法。喜欢哪篇，可以存一份副本再改。`}
         >
           <To path={'notes/examples/' + fieldbook[0]!.id} bold>
             从第一篇开始
           </To>
           <To path="notes/links/examples">查看关联</To>
         </Hero>
-        <div className="wb-grid">
-          {fieldbook.map((n, i) => (
-            <a
-              key={n.id}
-              className={'card wb-template wb-lift ink-' + n.color}
-              href={'#/notes/examples/' + n.id}
-            >
-              <div className="row apart">
-                <span className="wb-square">{String(i + 1).padStart(2, '0')}</span>
-                <small>{n.caption}</small>
-              </div>
-              <h3>{n.title}</h3>
-              <p>{plain(n.body).slice(0, 60)}…</p>
-              <span className="link">
-                打开笔记 <ArrowRight size={15} />
-              </span>
-            </a>
-          ))}
-        </div>
+        {sampleBooks.map((book) => (
+          <section className="stack" key={book}>
+            <h2>{book}</h2>
+            <div className="wb-grid">
+              {fieldbook.map(
+                (n, i) =>
+                  n.book === book && (
+                    <a
+                      key={n.id}
+                      className={'card wb-template wb-lift ink-' + n.color}
+                      href={'#/notes/examples/' + n.id}
+                    >
+                      <div className="row apart">
+                        <span className="wb-square">{String(i + 1).padStart(2, '0')}</span>
+                        <small>{n.caption}</small>
+                      </div>
+                      <h3>{n.title}</h3>
+                      <p>{plain(n.body).slice(0, 60)}…</p>
+                      <span className="link">
+                        打开笔记 <ArrowRight size={15} />
+                      </span>
+                    </a>
+                  ),
+              )}
+            </div>
+          </section>
+        ))}
       </div>
     )
   const next = fieldbook[index + 1]
   return (
     <div className="wb-space wb-reader">
       <div className="row apart wrap wb-no-print">
-        <Back to="notes/examples">答辩备忘录</Back>
+        <Back to="notes/examples">答辩手记</Back>
         <div className="row wrap">
           <small>
             示范笔记 · {index + 1} / {fieldbook.length}
@@ -784,18 +794,21 @@ function SampleBook({ page }: { page?: string }) {
             <Reference source={entry.source} />
           </div>
           <div className="card wb-panel stack">
-            <h3>本册目录</h3>
-            {fieldbook.map((n, i) => (
-              <a
-                key={n.id}
-                className="wb-related"
-                aria-current={entry.id === n.id ? 'page' : undefined}
-                href={'#/notes/examples/' + n.id}
-              >
-                {n.title}
-                <small>{String(i + 1).padStart(2, '0')}</small>
-              </a>
-            ))}
+            <h3>{entry.book}</h3>
+            {fieldbook.map(
+              (n, i) =>
+                n.book === entry.book && (
+                  <a
+                    key={n.id}
+                    className="wb-related"
+                    aria-current={entry.id === n.id ? 'page' : undefined}
+                    href={'#/notes/examples/' + n.id}
+                  >
+                    {n.title}
+                    <small>{String(i + 1).padStart(2, '0')}</small>
+                  </a>
+                ),
+            )}
           </div>
         </aside>
       </div>
@@ -974,14 +987,16 @@ function Shelf({ notes }: { notes: NotebookEntry[] }) {
       <a className="wb-volume ink-sun" href="#/notes/examples">
         <span className="wb-binding">
           <BookOpen size={26} />
-          <strong>答辩备忘录</strong>
-          <small>{fieldbook.length} 篇</small>
+          <strong>答辩手记</strong>
+          <small>
+            {sampleBooks.length} 册 · {fieldbook.length} 篇
+          </small>
         </span>
         <span className="wb-index">
           <b>示范笔记本 · 只读</b>
-          {fieldbook.slice(0, 3).map((n) => (
-            <small className="clip" key={n.id}>
-              {n.title}
+          {sampleBooks.map((book) => (
+            <small className="clip" key={book}>
+              {book}
             </small>
           ))}
           <span>

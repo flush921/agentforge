@@ -205,7 +205,10 @@ it('每道练习的两段示范和示范笔记的出处可用，不混入用户�
   const { fieldbook } = await import('@/viva/campus/fieldbook')
   const s = await (await visitor()).open()
   for (const q of exercises) expect(answerExamples[q.id]).toHaveLength(4)
-  for (const { source } of fieldbook)
+  for (const { source } of fieldbook) {
     if (source.type === 'post') expect(s.posts.some((x) => x.id === source.post)).toBe(true)
+    else if (source.type === 'exercise')
+      expect(exercises.some((q) => q.id === source.question)).toBe(true)
+  }
   expect(s.campus.notes.length + s.campus.practice.length + s.campus.ratings.length).toBe(0)
 })

@@ -278,6 +278,15 @@ export function NoteMap({
       <section className="nm-stage" ref={surface}>
         <div className="nm-toolbar">
           <FindVertex graph={graph} choose={selected} />
+          <button
+            type="button"
+            className={'nm-picked nm-' + v.kind}
+            aria-label={'定位到' + nodeKinds[v.kind] + '「' + v.title + '」'}
+            onClick={() => selected(active)}
+          >
+            <Kind size={14} />
+            <span className="clip">{v.title}</span>
+          </button>
           <small>
             {graph.vertices.length} 个节点 · {graph.bonds.length} 条关联
           </small>

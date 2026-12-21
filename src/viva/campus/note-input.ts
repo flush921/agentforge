@@ -93,7 +93,13 @@ export function bindMap(
   function paint() {
     textSize()
     const dense = dots.length > 55 && camera.k < 0.56
-    const k = clamp(Math.sqrt(camera.k), dense ? 0.32 : width < 475 ? 0.805 : 0.86, 1.36)
+    // A larger notebook needs smaller beads, while the text still has to
+    // be readable at overview scale. Zooming in reveals additional titles.
+    const crowded = dots.length >= 32
+    const k = crowded
+      ? clamp(Math.sqrt(camera.k) * 0.9, dense ? 0.32 : 0.52, 1.36)
+      : clamp(Math.sqrt(camera.k), width < 475 ? 0.805 : 0.86, 1.36)
+    const caption = Math.max(width < 475 ? 0.81 : 0.88, k)
     const pos = motion.points.map(project)
     const visible = pos.map(({ x, y }) => x > -90 && x < width + 90 && y > -45 && y < height + 45)
     occupied = []
@@ -121,23 +127,29 @@ export function bindMap(
         `M${a.x.toFixed(1)} ${a.y.toFixed(1)}Q${x.toFixed(1)} ${y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
       )
     }
-    const priority = (i: number) =>
-      hot?.kind === 'node' && hot.id === i ? 4 : i === active ? 3 : graph.vertices[i]!.page ? 2 : 1
+    const adjacent = graph.vertices[hot?.kind === 'node' ? hot.id : active]?.adjacent
+    const priority = (i: number) => {
+      if (hot?.kind === 'node' && hot.id === i) return 6
+      if (i === active) return 5
+      if (adjacent?.has(i)) return 4
+      if (graph.vertices[i]!.kind === 'book') return 3
+      return graph.vertices[i]!.page ? 2 : 1
+    }
     labels.sort((a, b) => priority(b) - priority(a))
     let shown = 0
     for (const i of labels) {
       const dot = dots[i]!,
         p = pos[i]!
-      const major = priority(i) > 2
+      const major = priority(i) >= 5
       if (!major && dense && k < 0.68) {
         dot.label.style.display = 'none'
         continue
       }
-      const half = (dot.width * k) / 2,
-        hh = 11 * k
-      const r = graph.vertices[i]!.radius + (active === i ? 7 : 2)
-      const dy = (r + 14) * k,
-        dx = (r + 6) * k + half
+      const half = (dot.width * caption) / 2,
+        hh = 11 * caption
+      const r = (graph.vertices[i]!.radius + (active === i ? 8 : 3)) * k
+      const dy = r + hh + 2,
+        dx = r + half + 3
       const places = [
         [0, dy],
         [0, -dy],
@@ -148,28 +160,39 @@ export function bindMap(
         [half * 0.6, -dy],
         [-half * 0.6, -dy],
       ] as const
+      const options = major
+        ? ([
+            ...places,
+            [half, dy],
+            [-half, dy],
+            [half, -dy],
+            [-half, -dy],
+            [dx, hh],
+            [-dx, hh],
+            [dx, -hh],
+            [-dx, -hh],
+            [0, dy + hh],
+            [0, -dy - hh],
+          ] as const)
+        : places
       let match = false
       if (shown < 100 || major)
-        for (const [x, y] of places) {
+        for (const [x, y] of options) {
           const cx = clamp(p.x + x, half + 4, width - half - 4)
           const bounds = { l: cx - half, r: cx + half, t: p.y + y - hh, b: p.y + y + hh }
           if (bounds.t < 2 || bounds.b > height - 2 || Math.abs(cx - p.x - x) > half * 0.92)
             continue
           if (occupied.some((rect) => overlaps(bounds, rect))) continue
-          dot.label.setAttribute('transform', `translate(${(cx - p.x) / k} ${y / k})`)
+          dot.label.setAttribute(
+            'transform',
+            `translate(${(cx - p.x) / k} ${y / k}) scale(${caption / k})`,
+          )
           occupied.push(bounds)
           shown++
           match = true
           break
         }
-      if (!match && major) {
-        const cx = clamp(p.x, half + 4, width - half - 4)
-        dot.label.setAttribute(
-          'transform',
-          `translate(${(cx - p.x) / k} ${(p.y + dy + hh < height ? dy : -dy) / k})`,
-        )
-      }
-      dot.label.style.display = match || major ? '' : 'none'
+      dot.label.style.display = match ? '' : 'none'
     }
     const scale = Math.round((camera.k / base) * 100) + '%'
     if (ratio.textContent !== scale) ratio.textContent = scale

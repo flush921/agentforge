@@ -25,9 +25,13 @@ export function labelWidth(s: string) {
 export function createMotion(graph: Network, aspect: number) {
   // Horizontal captions take up extra room. Pull portrait layouts in towards
   // the vertical axis to avoid wasting the top and bottom of the viewport.
-  const shape = (aspect: number) => clamp(1.2 * aspect - 0.55, 0.26, 2.45)
+  const books = graph.vertices.filter((v) => v.kind === 'book' && v.adjacent.size > 1)
+  const grouped = books.length > 1
+  const shape = (aspect: number) =>
+    grouped ? clamp(aspect, 0.54, 3.3) : clamp(1.2 * aspect - 0.55, 0.26, 2.45)
+  const stretch = (ratio: number) => (grouped ? ratio ** 0.86 : Math.sqrt(ratio))
   let ratio = shape(aspect)
-  const root = Math.sqrt(ratio)
+  const root = stretch(ratio)
   const count = graph.vertices.length
   const span = 68 * Math.sqrt(count)
   const pages = graph.vertices.filter((v) => v.page).length
@@ -45,6 +49,29 @@ export function createMotion(graph: Network, aspect: number) {
       width: labelWidth(shortLabel(v.title, ratio < 1 ? 8 : 12)),
     }
   })
+  // Start each notebook in its own patch. Shared tags are placed between
+  // the books they connect and can travel freely when a note is dragged.
+  const homes = new Map<Particle, Point>()
+  if (grouped) {
+    const cols = clamp(Math.round(Math.sqrt(books.length * Math.pow(ratio, 0.38))), 1, books.length)
+    const rows = Math.ceil(books.length / cols)
+    books.forEach((book, i) => {
+      const row = Math.floor(i / cols)
+      const length = Math.min(cols, books.length - row * cols)
+      const offset = {
+        x: (((i % cols) + 0.5) / length - 0.5) * 2 * span,
+        y: ((row + 0.5) / rows - 0.5) * 2 * span,
+      }
+      const spread = 0.65 / Math.sqrt(books.length)
+      homes.set(points[graph.index.get(book.key)!]!, offset)
+      for (const j of book.adjacent.keys()) {
+        const p = points[j]!
+        p.x = offset.x * root + p.x * spread
+        p.y = offset.y / root + p.y * spread
+        homes.set(p, offset)
+      }
+    })
+  }
   // Place shared junctions near the mean of their neighbours before relaxation.
   for (let i = pages; i < count; i++) {
     const linked = graph.vertices[i]!.adjacent
@@ -66,6 +93,11 @@ export function createMotion(graph: Network, aspect: number) {
     for (const p of points) {
       p.vx -= (p.x * gravity) / ratio
       p.vy -= p.y * gravity * ratio
+    }
+    const scale = stretch(ratio)
+    for (const [p, home] of homes) {
+      p.vx += (home.x * scale - p.x) * 0.009
+      p.vy += (home.y / scale - p.y) * 0.009
     }
     for (const link of graph.bonds) {
       const a = points[link.a]!,
@@ -136,7 +168,7 @@ export function createMotion(graph: Network, aspect: number) {
   settle(count > 300 ? 30 : 105)
   function resize(aspect: number) {
     const next = shape(aspect)
-    const scale = Math.sqrt(next / ratio)
+    const scale = stretch(next) / stretch(ratio)
     if (scale > 0.92 && scale < 1.08) return false
     ratio = next
     for (const [i, p] of points.entries()) {

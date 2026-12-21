@@ -90,6 +90,9 @@
 .nm-toolbar {
   z-index: 2;
 }
+.nm-picked {
+  display: none;
+}
 .nm-toolbar small {
   margin-right: auto;
   color: var(--nm-sub);
@@ -575,6 +578,35 @@ html:has(.nm-expanded) {
   }
 }
 @media (max-width: 840px) {
+  .nm-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .nm-toolbar .nm-actions {
+    justify-self: end;
+  }
+  .nm-toolbar .nm-find {
+    width: min(245px, 100%);
+  }
+  .nm-picked {
+    display: flex;
+    order: 1;
+    align-items: center;
+    min-width: 0;
+    gap: 6px;
+    padding: 3px 2px;
+    color: var(--deep);
+    font-size: 13px;
+    font-weight: 650;
+  }
+  .nm-picked svg {
+    flex: none;
+  }
+  .nm-toolbar > small {
+    order: 2;
+    font-size: 11px;
+    margin: 0;
+  }
   .nm-layout {
     height: auto;
     grid-template-columns: 1fr;
@@ -620,12 +652,6 @@ html:has(.nm-expanded) {
     margin: 0;
     flex-basis: 100%;
   }
-  .nm-toolbar > small {
-    display: none;
-  }
-  .nm-toolbar .nm-find {
-    width: min(195px, 56%);
-  }
   .nm-page .nm-find input[type='search'] {
     font-size: 14px;
   }
@@ -634,7 +660,7 @@ html:has(.nm-expanded) {
     padding-inline: clamp(4px, 8vw - 26px, 11px);
   }
   .nm-stage {
-    height: clamp(420px, 60dvh, 640px);
+    height: clamp(436px, 62dvh, 650px);
   }
   .nm-page .wb-tabs-line {
     gap: 6px;
@@ -661,7 +687,8 @@ html:has(.nm-expanded) {
   .nm-expanded .nm-detail {
     max-height: none;
   }
-  .nm-expanded .nm-toolbar small {
+  .nm-expanded .nm-picked,
+  .nm-expanded .nm-toolbar > small {
     display: none;
   }
   .nm-expanded .nm-footer {
