@@ -140,7 +140,7 @@ export function ProjectPage() {
           {mine && <IconButton icon={Archive} label="归档项目" onClick={archive} />}
         </div>
       </div>
-      <Workspace key={route.tab + '-' + p.revision} team={team} />
+      <Workspace key={p.revision} team={team} />
     </div>
   )
 }
@@ -151,10 +151,15 @@ type FocusProps = { active?: string; track: (id: string) => void }
 function Workspace({ team }: { team: ReturnType<typeof useTeamPresence> }) {
   const { route, show } = useViva()
   const p = useProject()
-  const [first] = useState(() =>
-    route.tab === 'room' ? p.issues.find((q) => !resolved(q))?.id : undefined,
-  )
-  const [cursor, point] = useState<{ base?: string; id: string }>()
+  // A new tab gets its own cursor, but keeps the same navigation and glass.
+  const entry = () => ({
+    tab: route.tab,
+    first: route.tab === 'room' ? p.issues.find((q) => !resolved(q))?.id : undefined,
+    cursor: undefined as { base?: string; id: string } | undefined,
+  })
+  const [selection, point] = useState(entry)
+  if (selection.tab !== route.tab) point(entry())
+  const { first, cursor } = selection
   const requested =
     route.tab === 'overview' && route.item === 'walk'
       ? (p.issues.find((q) => q.check && new Set(q.refs.map((r) => r.doc)).size >= 2)?.id ??
@@ -167,29 +172,31 @@ function Workspace({ team }: { team: ReturnType<typeof useTeamPresence> }) {
       ? p.issues.find((q) => q.refs.some((r) => 'source-' + r.doc === id))?.id
       : undefined) ??
     p.issues[0]?.id
-  const track = (id: string) => point({ base: route.item, id })
+  const track = (id: string) => point({ ...selection, cursor: { base: route.item, id } })
   return (
     <>
       <Journey project={p} tab={route.tab} item={active} />
-      {team && team.version > p.version && <SyncHint />}
-      {(route.tab === 'overview' || route.tab === 'files') && <ChangeHint />}
-      {route.tab === 'overview' ? (
-        <Overview
-          active={active}
-          track={track}
-          key={p.issues[0]?.origin === 'team' ? p.issues[0].id : 'auto'}
-        />
-      ) : route.tab === 'files' ? (
-        <FileDesk ask={(draft) => show(<Challenge draft={draft} />)} />
-      ) : route.tab === 'graph' ? (
-        <EvidenceGraph key={route.item} track={track} />
-      ) : route.tab === 'room' ? (
-        <Room />
-      ) : route.tab === 'tasks' ? (
-        <Tasks active={team?.active} />
-      ) : (
-        <Report />
-      )}
+      <div className="step-sheet" key={route.tab}>
+        {team && team.version > p.version && <SyncHint />}
+        {(route.tab === 'overview' || route.tab === 'files') && <ChangeHint />}
+        {route.tab === 'overview' ? (
+          <Overview
+            active={active}
+            track={track}
+            key={p.issues[0]?.origin === 'team' ? p.issues[0].id : 'auto'}
+          />
+        ) : route.tab === 'files' ? (
+          <FileDesk ask={(draft) => show(<Challenge draft={draft} />)} />
+        ) : route.tab === 'graph' ? (
+          <EvidenceGraph key={route.item} track={track} />
+        ) : route.tab === 'room' ? (
+          <Room />
+        ) : route.tab === 'tasks' ? (
+          <Tasks active={team?.active} />
+        ) : (
+          <Report />
+        )}
+      </div>
     </>
   )
 }

@@ -1,0 +1,722 @@
+/* The animated drop lives below its labels. A static selected state remains
+   available before hydration, for forced colors, and while a group is hidden. */
+.liquid-drop {
+  display: none;
+  position: absolute;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: 0;
+}
+[data-rail]:not(.gallery-dock) {
+  position: relative;
+}
+[data-rail] {
+  isolation: isolate;
+  user-select: none;
+  -webkit-user-select: none;
+}
+[data-liquid] > :is(button[aria-pressed], a) {
+  position: relative;
+  z-index: 1;
+  touch-action: pan-y pinch-zoom;
+  -webkit-user-drag: none;
+  transition:
+    color 95ms ease,
+    background-color 160ms ease;
+  cursor: pointer;
+}
+[data-liquid] > :is(button[aria-pressed], a) > svg {
+  pointer-events: none;
+}
+[data-liquid] > :is(button[aria-pressed], a):focus-visible {
+  z-index: 2;
+}
+[data-liquid][data-sliding],
+[data-liquid][data-sliding] > :is(button, a) {
+  cursor: grabbing;
+}
+[data-liquid] > .liquid-drop {
+  display: block;
+  --lens-spot: 29%;
+  --lens-press: 0;
+  --lens-diffuse: #9beedb69;
+  --lens-shine: #faffff;
+  --lens-edge: #ffffffeb;
+  filter: drop-shadow(0 1px 1px #155b5124) drop-shadow(0 5px 6px #145e5023);
+}
+.liquid-drop > .lens-fill,
+.liquid-drop > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.liquid-drop > .lens-fill {
+  background:
+    radial-gradient(ellipse 63% 88% at var(--lens-spot) -12%, #fffffffd, transparent),
+    radial-gradient(ellipse 58% 19% at 64% 98%, #f9ffffba, transparent),
+    radial-gradient(ellipse at 83% 88%, var(--lens-diffuse), transparent 52%),
+    linear-gradient(
+      166deg,
+      #ffffffbd 2%,
+      #ffffffed 27%,
+      #f8fffcbd 62%,
+      #dbefeaba 86%,
+      #f9fff9ed 98%
+    );
+  backdrop-filter: blur(9px) saturate(160%);
+}
+.liquid-drop > svg {
+  overflow: visible;
+}
+.liquid-drop path {
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.lens-edge {
+  stroke: var(--lens-edge);
+  stroke-width: 1.3;
+}
+.lens-shine {
+  stroke: var(--lens-shine);
+  stroke-width: 2;
+  stroke-dasharray: 15 34 8 43;
+  stroke-dashoffset: 1;
+  opacity: calc(0.69 + 0.26 * var(--lens-press));
+}
+.lens-beam {
+  opacity: 0;
+  stroke: #ffffff;
+  stroke-width: 2.4;
+  stroke-dasharray: 12 88;
+  filter: drop-shadow(0 0 3px #6cffe6);
+}
+[data-liquid='showcase'] > .liquid-drop,
+[data-liquid='journey'] > .liquid-drop {
+  --lens-edge: #7fdacaac;
+  --lens-shine: #e3fff7;
+  filter: drop-shadow(0 2px 2px #00433854) drop-shadow(0 7px 7px #0c604b35);
+}
+:is([data-liquid='showcase'], [data-liquid='journey']) .lens-fill {
+  background:
+    radial-gradient(ellipse 66% 73% at var(--lens-spot) -15%, #d2fff49e, transparent 96%),
+    radial-gradient(ellipse 86% 32% at 61% 110%, #6dffdb99, transparent),
+    linear-gradient(152deg, #148577de, #09594ff5 42%, #073c37f2 78%, #066052e0);
+}
+[data-liquid][data-sliding] .liquid-drop {
+  filter: drop-shadow(0 2px 4px #07382f3d) drop-shadow(0 8px 7px #0c644c49);
+}
+[data-liquid][data-sliding] .lens-fill {
+  background-color: #62cbb8b0;
+}
+[data-liquid][data-sliding] .lens-shine {
+  stroke-dasharray: 21 29 15 35;
+  animation: slide-glint 1.2s linear infinite;
+}
+@keyframes slide-glint {
+  to {
+    stroke-dashoffset: -99;
+  }
+}
+[data-liquid]:not([data-sliding]) > [data-holding] svg.lucide {
+  scale: 0.89;
+  transition: scale 125ms;
+}
+[data-liquid] > [data-holding] {
+  cursor: grabbing;
+}
+
+/* Primary navigation floats as one rail, with a brighter, thicker lens. */
+@media (min-width: 741px) {
+  .topbar nav {
+    height: 48px;
+    padding: 4px;
+    gap: clamp(1px, 0.55vw, 10px);
+    border-radius: 32px;
+    background: linear-gradient(135deg, #a5cdbe26, #ffffff47 48%, #9fcfc334);
+    box-shadow:
+      inset 0 1px 2px #3f716023,
+      inset 1px 1px 4px #316f5b09,
+      0 1px 1px #ffffffcb;
+  }
+  .topbar nav a {
+    height: 40px;
+    padding-inline: clamp(14px, 1.54vw, 26px);
+    font-weight: 590;
+  }
+  .topbar nav a[aria-current] {
+    font-weight: 650;
+  }
+}
+@media (min-width: 741px) and (max-width: 970px) {
+  .topbar nav a {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .topbar nav {
+    gap: 1px;
+  }
+}
+.topbar nav[data-liquid] a,
+.topbar nav[data-liquid] a:is([aria-current], :hover) {
+  background: none;
+  box-shadow: none;
+  color: #46615e;
+}
+.topbar nav[data-liquid] a[aria-current]::before {
+  display: none;
+}
+.topbar nav[data-liquid] a:is([data-wet], :hover),
+.topbar nav[data-liquid] a[data-wet] svg {
+  color: #00564a;
+}
+.topbar nav[data-liquid] .liquid-drop {
+  --lens-diffuse: #78e1c887;
+  --lens-edge: #ffffffed;
+}
+.topbar nav[data-liquid] .lens-fill {
+  background:
+    radial-gradient(ellipse 73% 95% at var(--lens-spot) -15%, #fff, transparent),
+    radial-gradient(ellipse 58% 22% at 63% 99%, #fbfffeb8, transparent),
+    linear-gradient(140deg, #fffefdb5, #d8f7eccf 51%, #acd8cbd6 86%, #edfffae6);
+}
+.header-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+@media (min-width: 980px) and (max-height: 820px) {
+  .topbar .frame {
+    height: 61px;
+  }
+  .topbar nav {
+    height: 44px;
+  }
+  .topbar nav a {
+    height: 36px;
+  }
+}
+:root[data-page-flow] {
+  view-transition-name: none;
+  --page-shift: 27px;
+}
+:root[data-page-way='back'] {
+  --page-shift: -27px;
+}
+:root[data-page-flow='step'] .step-sheet,
+:root[data-page-flow='screen'] .main {
+  view-transition-name: wb-sheet;
+}
+:root[data-page-flow]::view-transition {
+  pointer-events: none;
+}
+:root[data-page-flow]::view-transition-group(wb-sheet) {
+  animation: none;
+  pointer-events: none;
+}
+:root[data-page-flow]::view-transition-image-pair(wb-sheet) {
+  isolation: isolate;
+}
+:root[data-page-flow]::view-transition-old(wb-sheet),
+:root[data-page-flow]::view-transition-new(wb-sheet) {
+  height: auto;
+  object-fit: contain;
+  object-position: top center;
+  mix-blend-mode: normal;
+  transform-origin: 50% 84px;
+  pointer-events: none;
+}
+:root[data-page-flow]::view-transition-old(wb-sheet) {
+  animation: sheet-out 0.185s cubic-bezier(0.35, 0.02, 0.55, 1) both;
+}
+:root[data-page-flow]::view-transition-new(wb-sheet) {
+  animation: sheet-in 0.34s cubic-bezier(0.18, 0.83, 0.28, 1) both;
+}
+@keyframes sheet-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(calc(var(--page-shift) * -0.55), 0, 0) scale(0.998);
+  }
+}
+@keyframes sheet-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(var(--page-shift), 6px, 0) scale(0.997);
+  }
+  57% {
+    opacity: 0.96;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+.account .sound-toggle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: #5f7570;
+  transition:
+    background 0.24s,
+    color 0.24s,
+    box-shadow 0.24s,
+    transform 0.2s;
+}
+.account .sound-toggle svg {
+  width: 17px;
+  height: 17px;
+}
+.account .sound-toggle[aria-pressed='true'] {
+  color: var(--accent);
+  background: linear-gradient(145deg, #fff9, #ffffff48 62%, #bcdfd587);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 0 -1px 2px #267d6817,
+    0 0 0 1px #18594e11,
+    0 3px 6px #1453360d;
+}
+.account .sound-toggle:hover {
+  background-color: #fff9;
+}
+.account .sound-toggle:active {
+  transform: scale(0.91);
+}
+@media (max-width: 740px) {
+  .topbar nav[data-rail] {
+    position: fixed;
+  }
+  .topbar nav[data-liquid] a {
+    height: 63px;
+  }
+  .topbar nav[data-liquid] .liquid-drop {
+    filter: drop-shadow(0 2px 4px #0b584523);
+  }
+  .header-tools {
+    gap: 0;
+  }
+}
+@media (max-width: 430px) {
+  .topbar .account {
+    gap: 9px;
+  }
+  .topbar .account > .divider {
+    display: none;
+  }
+  .topbar .header-tools .icon-btn {
+    width: 30px;
+    height: 30px;
+  }
+  .topbar .account .btn {
+    padding-inline: 14px;
+  }
+}
+@media (max-width: 340px) {
+  .topbar .account {
+    gap: 6px;
+  }
+  .topbar .account .btn {
+    padding-inline: 10px;
+  }
+  .topbar .as-user .clip {
+    max-width: 52px;
+  }
+}
+
+.gallery-dock[data-liquid]:before {
+  content: none;
+}
+.gallery-dock[data-liquid] button[aria-pressed],
+.gallery-dock[data-liquid] button[aria-pressed]:hover {
+  background: transparent;
+  color: #204a44;
+  transition: color 65ms;
+}
+.gallery-dock[data-liquid] button[data-wet],
+.gallery-dock[data-liquid] button[data-wet]:hover {
+  color: #fff;
+}
+.gallery-dock[data-liquid] {
+  box-shadow:
+    inset 1px 2px 1px #fff,
+    inset -1px -1px 1px #ffffffe0,
+    inset 0 -4px 10px #41877e38,
+    0 1px 1px #3065582b,
+    0 12px 24px -12px #0b554760;
+}
+.model-gallery :is(.space-go, .seat-set) {
+  animation: label-bloom 0.53s cubic-bezier(0.21, 0.85, 0.36, 1.12) both;
+}
+@keyframes label-bloom {
+  from {
+    opacity: 0.15;
+    translate: 7px 3px;
+    scale: 0.956;
+  }
+  72% {
+    opacity: 1;
+    translate: -1px 0;
+    scale: 1.015;
+  }
+  to {
+    opacity: 1;
+    translate: 0;
+    scale: 1;
+  }
+}
+
+.process-nav[data-liquid] > a:is([aria-current], :hover),
+.process-nav[data-liquid] > a:not([aria-current]):hover {
+  background: transparent;
+  box-shadow: none;
+}
+.process-nav[data-liquid] > a[aria-current] .journey-icon:not([data-lit]) {
+  color: var(--accent);
+  background: #e1f4ed;
+  border-color: #e9faf5;
+  box-shadow: none;
+}
+.process-nav[data-liquid] > a[aria-current]:not([data-wet]) b {
+  color: var(--ink);
+}
+.process-nav[data-liquid] > a[aria-current]:not([data-wet]) :is(b span, small) {
+  color: var(--muted);
+}
+.process-nav[data-liquid] > a[data-wet] b {
+  color: #fff;
+}
+.process-nav[data-liquid] > a[data-wet] :is(small, b span) {
+  color: #d3f4eb;
+}
+.process-nav[data-liquid] > a .journey-icon[data-lit] {
+  color: #cefff0;
+  border-color: #eefff435;
+  background: linear-gradient(132deg, #ffffff26, #f8fffc0d);
+  box-shadow: inset 0 1px 1px #faffff40;
+}
+.process-nav[data-liquid] > a[data-wet] .trail-arrow,
+.process-nav[data-liquid] > a:has(+ a[data-wet]) .trail-arrow {
+  opacity: 0;
+}
+.process-nav[data-liquid] > a[data-holding] .journey-icon {
+  transform: scale(0.98);
+}
+.process-nav[data-sliding] > a .journey-icon {
+  transform: none;
+}
+.segments[data-liquid] button[aria-pressed],
+.theater .jury[data-liquid] button[aria-pressed] {
+  background: none;
+  box-shadow: none;
+  border-color: transparent;
+}
+.segments[data-liquid] button[data-wet] {
+  color: #005d52;
+}
+.segments[data-liquid] .liquid-drop,
+.jury[data-liquid] .liquid-drop {
+  --lens-diffuse: #cbede640;
+  filter: drop-shadow(0 1px 1px #05443515) drop-shadow(0 3px 3px #084a3521);
+}
+.camera-angles[data-liquid] button[aria-pressed],
+.camera-angles[data-liquid] button[aria-pressed]:hover {
+  background: none;
+  color: white;
+  box-shadow: none;
+}
+.camera-angles[data-liquid] button[data-wet],
+.camera-angles[data-liquid] button[data-wet]:hover {
+  color: #0c4137;
+  text-shadow: none;
+}
+.camera-angles[data-liquid] .lens-fill {
+  background: linear-gradient(150deg, #fffef8, #e3f6efde 68%, #f8fff5);
+}
+@media (forced-colors: active) {
+  [data-liquid] > .liquid-drop {
+    display: none;
+  }
+  [data-liquid] > :is([aria-current], [aria-pressed='true']) {
+    outline: 2px solid Highlight;
+    outline-offset: -3px;
+  }
+}
+
+/* Reflection has a sharp lip, a low tinted bounce and a clear middle.
+   The highlight is masked down to a hairline and never covers the text. */
+.btn:not(.primary, .danger, .soft, .active):not(:disabled),
+.btn:not(.primary, .danger, .soft, .active):hover:not(:disabled) {
+  border-color: #ffffffae;
+  color: #18463d;
+  background:
+    radial-gradient(
+      ellipse 83px 36px at var(--glint-x, 17%) var(--glint-y, -9%),
+      #fff,
+      transparent 90%
+    ),
+    radial-gradient(ellipse 61% 26% at 59% 108%, #93d6c876, transparent),
+    linear-gradient(158deg, #ffffffd6, #fbfffd91 50%, #dfeeea8c 84%, #ffffffe3);
+  box-shadow:
+    inset 1px 1.4px 1px #fff,
+    inset -1px -1px 1px #ffffffd9,
+    inset 0 -3px 5px #44827824,
+    0 0 0 1px #40806f29,
+    0 2px 3px -2px #27645251,
+    0 6px 12px -7px #164c4447;
+}
+.btn:not(.primary, .danger, .soft, .active):hover:not(:disabled) {
+  color: #004936;
+  box-shadow:
+    inset 1px 1.5px 1px #fff,
+    inset -1px -1px 1px #fffffff5,
+    inset 0 -3px 6px #54958228,
+    0 0 0 1px #44857242,
+    0 3px 6px -3px #27645248,
+    0 10px 17px -9px #17635357;
+}
+.foyer-actions .btn {
+  position: relative;
+  isolation: isolate;
+}
+.foyer-actions .btn.import-project:not(:disabled),
+.foyer-actions .btn.import-project:hover:not(:disabled) {
+  --base-shadow: 0 15px 23px -14px #1550456b, 0 4px 9px -4px #2565563d;
+  --glow: #85c8bc54;
+  color: #073e36;
+  border-color: #ffffffb5;
+  background:
+    radial-gradient(
+      ellipse 87px 48px at var(--glint-x, 24%) var(--glint-y, -12%),
+      #ffffffdc,
+      transparent 95%
+    ),
+    radial-gradient(ellipse 63% 28% at 64% 102%, #ffffffdf, transparent),
+    radial-gradient(ellipse 83% 84% at 68% 135%, var(--glow), transparent),
+    linear-gradient(
+      119deg,
+      #ffffff7c 2%,
+      #ffffff34 26%,
+      #fff8e525 53%,
+      #a2d3d132 79%,
+      #fbfffeb8 100%
+    );
+  backdrop-filter: var(--lens-pill, blur(7px) saturate(155%));
+  text-shadow: 0 1px 2px #ffffffc4;
+  box-shadow:
+    inset 1px 2px 1px #fff,
+    inset -1.5px -1.5px 1.25px #ffffffe8,
+    inset 4px 0 6px -3px #ffffffde,
+    inset -3px 0 5px -3px #b4eef8cc,
+    inset 0 -6px 10px -4px #296c5b47,
+    0 0 0 1px #54958138,
+    var(--base-shadow);
+}
+.foyer-actions .btn.import-project:hover:not(:disabled) {
+  --glow: #58ccbc7a;
+  --base-shadow: 0 18px 30px -14px #13524673, 0 5px 11px -4px #12483d43;
+}
+.foyer-actions .btn.import-project:active:not(:disabled) {
+  --base-shadow: 0 4px 9px -5px #19584951;
+}
+.foyer-actions .btn:not(:disabled):active {
+  transform: translateY(0.5px);
+}
+@supports (mask-composite: exclude) {
+  .foyer-actions .btn::before,
+  .gallery-dock::after,
+  .space-go::before,
+  .seat-set::before {
+    content: '';
+    position: absolute;
+    inset: -1px;
+    padding: 1.8px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: conic-gradient(
+      from var(--glint-turn, -0.96rad),
+      #fff 0deg,
+      #fff9 17deg,
+      #fff0 48deg,
+      #fff0 100deg,
+      #b4f9ff75 151deg,
+      #fafffff5 178deg,
+      #fff8dcab 196deg,
+      #fff0 232deg,
+      #fff0 292deg,
+      #f1ffffa1 341deg,
+      #fff
+    );
+    mask:
+      linear-gradient(#fff 0 0) content-box,
+      linear-gradient(#fff 0 0);
+    mask-composite: exclude;
+  }
+  .foyer-actions .btn.primary::before {
+    opacity: 0.72;
+    padding: 1.3px;
+    inset: 0;
+  }
+}
+.foyer-actions .btn::after {
+  content: '';
+  position: absolute;
+  inset: 2px 4px;
+  border-radius: inherit;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 42% 70% at var(--glint-x, 17%) -22%, #fff9, transparent 95%),
+    linear-gradient(109deg, transparent 18%, #ffffff25 38%, #fff0 51%) 50% 0/180% 100% no-repeat;
+  opacity: 0.58;
+  transition:
+    background-position 0.55s var(--ease-spring),
+    opacity 0.22s;
+}
+.foyer-actions .btn:hover::after {
+  background-position:
+    0 0,
+    14% 0;
+  opacity: 1;
+}
+[data-liquid] > :is(button[aria-pressed], a)[data-wet] {
+  cursor: grab;
+}
+[data-liquid][data-sliding] > :is(button[aria-pressed], a)[data-wet] {
+  cursor: grabbing;
+}
+[data-liquid] > :is(button[aria-pressed], a):focus-visible {
+  outline: 2px solid #b37332;
+  outline-offset: 1px;
+}
+@media (prefers-reduced-transparency: reduce) {
+  .foyer-actions .btn.import-project:not(:disabled),
+  .foyer-actions .btn.import-project:hover:not(:disabled),
+  .topbar nav[data-liquid] .lens-fill,
+  .segments[data-liquid] .lens-fill,
+  .jury[data-liquid] .lens-fill,
+  .camera-angles[data-liquid] .lens-fill {
+    background: #f2fbf6;
+    backdrop-filter: none;
+  }
+  :is(.gallery-dock, .process-nav)[data-liquid] .lens-fill {
+    background: #084d44;
+    backdrop-filter: none;
+  }
+}
+@media (forced-colors: active) {
+  .foyer-actions .btn::before,
+  .foyer-actions .btn::after,
+  .gallery-dock::after,
+  .seat-set::before,
+  .space-go::before {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-liquid][data-sliding] .lens-shine,
+  .model-gallery :is(.space-go, .seat-set) {
+    animation: none;
+  }
+  .foyer-actions .btn:is(:hover, :active):not(:disabled) {
+    transform: none;
+  }
+  [data-liquid] > [data-holding] svg.lucide {
+    scale: none;
+  }
+}
+
+/* The stronger vignette lasts only as long as the two physical sets cross. */
+@property --wb-fringe {
+  syntax: '<percentage>';
+  initial-value: 5%;
+  inherits: false;
+}
+.model-field {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--wb-fringe, 5%),
+    #000 calc(100% - var(--wb-fringe, 5%)),
+    transparent
+  );
+  transition: --wb-fringe 0.19s ease-out;
+}
+.model-field:has(canvas[data-crossing]) {
+  --wb-fringe: 16%;
+}
+
+.gallery-dock[data-liquid] button[aria-pressed] > svg {
+  color: #204a44;
+}
+.gallery-dock[data-liquid] button[aria-pressed] > svg[data-lit] {
+  color: #fff;
+}
+.camera-angles .lens-word {
+  display: inline-block;
+}
+@media (forced-colors: none) {
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    [data-liquid] [data-split] {
+      --dry-ink: #183f38;
+      --wet-ink: #fff;
+      background-image: linear-gradient(
+        to right,
+        var(--dry-ink) var(--lit-start),
+        var(--wet-ink) var(--lit-start),
+        var(--wet-ink) var(--lit-end),
+        var(--dry-ink) var(--lit-end)
+      );
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: none;
+    }
+    .camera-angles[data-liquid] [data-split] {
+      --dry-ink: #fff;
+      --wet-ink: #0c4137;
+    }
+    .process-nav[data-liquid] small[data-split] {
+      --dry-ink: var(--muted);
+      --wet-ink: #d3f4eb;
+    }
+  }
+}
+
+/* Let locally available views replace the spinner before it ever flashes. */
+@media (prefers-reduced-motion: no-preference) {
+  .main > .working {
+    animation: wb-opening 0.2s 0.105s ease-out both;
+  }
+  @keyframes wb-opening {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+@supports not (clip-path: path('M0 0 L20 0 L20 20 Z')) {
+  .liquid-drop > .lens-fill {
+    border-radius: 14px;
+  }
+  :is(.topbar nav, .gallery-dock) .liquid-drop > .lens-fill {
+    border-radius: 999px;
+  }
+}
+@media (min-width: 741px) and (max-width: 900px) {
+  .topbar .account {
+    gap: 8px;
+  }
+  .topbar .account .btn {
+    padding-inline: 15px;
+  }
+  .topbar .account .as-user {
+    max-width: 110px;
+  }
+}

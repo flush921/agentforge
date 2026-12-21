@@ -1,4 +1,6 @@
 import { Scene } from './scene'
+import { LiquidRail } from './liquid-rail'
+import { quiet, restore } from './glass-audio'
 import { excerpt } from '@/defense/retrieve'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
@@ -172,9 +174,10 @@ function Theater({
                     api.current?.turn(0)
                   }}
                 >
-                  {name}
+                  <span className="lens-word">{name}</span>
                 </button>
               ))}
+              <LiquidRail variant="camera" value={angle} />
             </div>
           )}
           <IconButton
@@ -272,6 +275,7 @@ function Theater({
             </button>
           )
         })}
+        <LiquidRail variant="jury" value={role} />
       </div>
       {large && (
         <div className="stage-caption">
@@ -542,6 +546,11 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
   const [amend, change] = useState(draft.amend)
   const [reply, setReply] = useState(!!last && !draft.body)
   const [recording, record] = useState(false)
+  useEffect(() => {
+    if (!recording) return
+    quiet()
+    return restore
+  }, [recording])
   const [writing, begin] = useState(false)
   const [elapsed, elapsedTo] = useState(draft.elapsed)
   const [live, setModel] = useState(false)
@@ -684,7 +693,11 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
     ? '写出准备替换原文的新表述，保留必要的数据和适用范围。'
     : '说出你的结论，引用资料解释理由，再说明适用条件…'
   return (
-    <form onSubmit={submit} className="card practice">
+    <form
+      onSubmit={submit}
+      className="card practice"
+      data-quiet-recording={recording ? '' : undefined}
+    >
       <div className="row apart">
         <h2>我的回答</h2>
         <div className="timer row">

@@ -10,6 +10,7 @@ import {
 import { resolved, type SessionProject } from '@/defense/core'
 import { hasForgeEdits } from '@/defense/forge-edits'
 import { pathFor, type Tab } from './client'
+import { LiquidRail } from './liquid-rail'
 
 export const routeSteps = [
   ['files', '项目材料', '导入文档、视频与数据', Files],
@@ -101,6 +102,7 @@ export function Journey({
           </button>
         )
       })}
+      {project && tab && <LiquidRail variant="journey" value={tab} />}
     </nav>
   )
 }

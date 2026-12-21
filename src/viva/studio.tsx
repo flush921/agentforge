@@ -9,6 +9,8 @@ import {
 } from 'react'
 import {
   CircleHelp,
+  Volume2,
+  VolumeX,
   LayoutGrid,
   Folders,
   LibraryBig,
@@ -30,9 +32,12 @@ import {
   type Message,
 } from './shared'
 import { initial, request, routeOf } from './client'
+import { createPageStore } from './page-flow'
 import { Login, Help, Profile } from './account'
 import { Home, Projects } from './home'
 import { GlassLight } from './glass-light'
+import { LiquidRail } from './liquid-rail'
+import { setSound, soundEnabled, subscribeSound } from './glass-audio'
 import dynamic from 'next/dynamic'
 const opening = () => (
   <div className="working">
@@ -54,6 +59,23 @@ const mainLinks = [
   ['community', '案例广场', LibraryBig],
   ['growth', '成长记录', ChartNoAxesCombined],
 ] as const
+function SoundToggle() {
+  const on = useSyncExternalStore(subscribeSound, soundEnabled, () => true)
+  const Icon = on ? Volume2 : VolumeX
+  return (
+    <button
+      type="button"
+      className="icon-btn sound-toggle"
+      aria-pressed={on}
+      aria-label="交互音效"
+      title={on ? '交互音效已开启，点击关闭' : '交互音效已关闭，点击开启'}
+      onClick={() => setSound(!on)}
+    >
+      <Icon size={18} />
+    </button>
+  )
+}
+
 function Header() {
   const {
     state: { actor },
@@ -75,9 +97,13 @@ function Header() {
               {title}
             </a>
           ))}
+          <LiquidRail variant="main" value={route.pid ? 'projects' : route.section} />
         </nav>
         <div className="account">
-          <IconButton icon={CircleHelp} label="使用帮助" onClick={() => show(<Help />)} />
+          <div className="header-tools">
+            <SoundToggle />
+            <IconButton icon={CircleHelp} label="使用帮助" onClick={() => show(<Help />)} />
+          </div>
           <span className="divider" />
           {actor.guest ? (
             <>
@@ -100,30 +126,6 @@ function Header() {
     </header>
   )
 }
-function subscribe(onChange: () => void) {
-  const handler = (e: HashChangeEvent) => {
-    const before = routeOf(new URL(e.oldURL).hash),
-      after = routeOf(new URL(e.newURL).hash)
-    onChange()
-    if (
-      before.pid &&
-      before.pid === after.pid &&
-      before.tab === 'overview' &&
-      after.tab === 'overview' &&
-      after.item &&
-      after.item !== 'walk'
-    ) {
-      if (window.matchMedia('(max-width:880px)').matches)
-        requestAnimationFrame(() =>
-          document.querySelector('.review-columns .detail')?.scrollIntoView({ block: 'start' }),
-        )
-      return
-    }
-    window.scrollTo({ top: 0, behavior: 'instant' })
-  }
-  window.addEventListener('hashchange', handler)
-  return () => window.removeEventListener('hashchange', handler)
-}
 const readHash = () => window.location.hash
 function clearDrafts(actor: string) {
   if (!actor) return
@@ -134,7 +136,8 @@ function clearDrafts(actor: string) {
 }
 const serverHash = () => ''
 export function Studio() {
-  const hash = useSyncExternalStore(subscribe, readHash, serverHash)
+  const [page] = useState(createPageStore)
+  const hash = useSyncExternalStore(page.subscribe, page.read, serverHash)
   const route = routeOf(hash)
   const [state, setState] = useState<Snapshot>(initial)
   const [busy, setBusy] = useState(false)

@@ -93,7 +93,22 @@ export function mount(
     queued = undefined
     if (gallery === mode) return
     if (slide) {
-      queued = mode
+      if (slide.from === mode) {
+        // Reverse the same arc, including the camera interpolation. A quick
+        // change of mind never has to finish travelling to the wrong scene.
+        slide = { from: gallery, direction: -slide.direction, fraction: 1 - slide.fraction }
+        gallery = mode
+        dirty = true
+      } else if (
+        slide.fraction < 0.18 &&
+        Math.sign(sequence.indexOf(mode) - sequence.indexOf(slide.from)) === slide.direction
+      ) {
+        // Still out of view. Skip a superseded intermediate destination.
+        exhibit(gallery).root.visible = false
+        exhibit(mode).root.visible = false
+        gallery = mode
+        dirty = true
+      } else queued = mode
       return
     }
     const from = gallery
@@ -102,7 +117,8 @@ export function mount(
     // of the previous slide. It becomes visible only after placement.
     const incoming = exhibit(mode).root
     incoming.visible = false
-    const direction = (sequence.indexOf(mode) - sequence.indexOf(from) + 3) % 3 === 1 ? 1 : -1
+    const direction = Math.sign(sequence.indexOf(mode) - sequence.indexOf(from))
+    if (!reduce.matches) canvas.setAttribute('data-crossing', '')
     slide = { from, direction, fraction: 0 }
     desired = rise = 0
     dirty = true
@@ -274,7 +290,10 @@ export function mount(
     const entry = arrival * arrival * (3 - 2 * arrival)
     const tan = Math.tan((camera.fov * Math.PI) / 360)
     if (gallery) {
-      if (slide) slide.fraction = reduce.matches ? 1 : Math.min(1, slide.fraction + dt / 0.82)
+      if (slide)
+        slide.fraction = reduce.matches
+          ? 1
+          : Math.min(1, slide.fraction + dt / (queued ? 0.29 : 0.66))
       const phase = slide?.fraction ?? 1
       const t = phase * phase * (3 - 2 * phase)
       const from = slide?.from ?? gallery
@@ -307,18 +326,27 @@ export function mount(
       if (slide) {
         const outgoing = exhibit(slide.from)
         outgoing.update?.(time)
-        // Travel across the camera plane, not the world X axis, so models stay
-        // separated even when the previous item has been spun sideways.
+        // Follow the camera's local right and forward axes. Both exhibits
+        // travel on the same curved track; the far ends recede, turn and dip.
+        // Only rigid transforms and a uniform scale are applied to the models.
         const direction = slide.direction
-        const stride = (distance * tan * camera.aspect + 6.51) * direction
-        const move = (item: Display, pos: number) => {
+        const reach = distance * tan * camera.aspect + 6.55
+        const sin = Math.sin(azimuth),
+          cos = Math.cos(azimuth)
+        const move = (item: Display, phaseOffset: number) => {
+          const p = phaseOffset * direction
+          const u = Math.abs(p)
+          const arc = p * (10.3 + (reach - 10.3) * u * u)
+          const recess = 6.6 * u ** 1.42
+          const retreat = recess * Math.cos(altitude)
+          const lift = 0.34 * Math.sin(u * Math.PI) - 0.63 * u * u
           item.root.position.set(
-            pos * stride * Math.cos(azimuth),
-            -0.16 * Math.sin(t * Math.PI),
-            -pos * stride * Math.sin(azimuth),
+            arc * cos - retreat * sin,
+            lift - recess * Math.sin(altitude),
+            -arc * sin - retreat * cos,
           )
-          item.root.rotation.y = pos * 0.218 * direction
-          item.root.scale.setScalar(1 - Math.sin(t * Math.PI) * 0.11)
+          item.root.rotation.y = -0.58 * p
+          item.root.scale.setScalar(1 - 0.24 * u)
         }
         move(outgoing, -t)
         move(incoming, 1 - t)
@@ -328,7 +356,8 @@ export function mount(
           outgoing.root.visible = false
           outgoing.root.position.set(0, 0, 0)
           outgoing.root.rotation.y = 0
-          incoming.root.position.set(0, 0, 0)
+          outgoing.root.scale.setScalar(1)
+          canvas.removeAttribute('data-crossing')
           slide = undefined
           if (queued) display(queued)
         }
@@ -475,6 +504,7 @@ export function mount(
       dirty = true
     },
     dispose() {
+      canvas.removeAttribute('data-crossing')
       alive = false
       cancelAnimationFrame(frame)
       resize.disconnect()

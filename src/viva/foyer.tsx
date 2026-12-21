@@ -25,6 +25,7 @@ import { Journey } from './journey'
 import { Scene } from './scene'
 import { Landscape } from './landscape'
 import { LensFilters } from './glass-light'
+import { LiquidRail } from './liquid-rail'
 
 const modes = [
   ['hall', '答辩厅', Box, 'room', '走进答辩厅'],
@@ -334,6 +335,7 @@ export function Foyer() {
           ) : (
             <button
               type="button"
+              key={space}
               className="space-go"
               disabled={busy}
               onClick={() => open(current[3])}
@@ -350,9 +352,10 @@ export function Foyer() {
                 onClick={() => selectSpace(key)}
               >
                 <Icon size={16} />
-                {title}
+                <span className="lens-word">{title}</span>
               </button>
             ))}
+            <LiquidRail variant="showcase" value={space} />
             <button
               className="showcase-play"
               type="button"

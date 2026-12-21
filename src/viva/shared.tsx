@@ -34,6 +34,7 @@ import {
 } from '@/defense/core'
 import { type Route } from './client'
 import { Portrait } from './portrait'
+import { LiquidRail } from './liquid-rail'
 export type Message = { body: string; type: 'ok' | 'error' | 'conflict' }
 export type Shell = {
   state: Snapshot
@@ -369,6 +370,7 @@ export function Segments<T extends string>({
           {v}
         </button>
       ))}
+      <LiquidRail value={value} />
     </div>
   )
 }

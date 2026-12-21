@@ -9,6 +9,7 @@ import '@/viva/analysis-board.css'
 import '@/viva/forge-edits.css'
 import '@/viva/celadon.css'
 import '@/viva/lake.css'
+import '@/viva/liquid.css'
 
 export const metadata: Metadata = {
   title: '问辩 · AI 项目预答辩',
