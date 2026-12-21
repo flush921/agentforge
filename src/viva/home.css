@@ -1,143 +1,3 @@
-.home {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
-}
-.hero {
-  position: relative;
-  isolation: isolate;
-  background: linear-gradient(110deg, #ecfaf4 0%, #def3ec 56%, #e3f5ed);
-  border-radius: 24px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  min-height: 338px;
-  aspect-ratio: 3.24;
-  box-shadow: inset 0 0 0 1px #518b7510;
-}
-.hero:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background:
-    radial-gradient(ellipse 43% 155% at 30% -30%, #fffcefad, transparent 72%),
-    radial-gradient(ellipse 64% 90% at 0 110%, #a8e7cd75, transparent 66%);
-  z-index: -2;
-}
-.hero-art {
-  position: absolute;
-  right: 0;
-  width: 65%;
-  height: 100%;
-  top: 0;
-  mask-image: linear-gradient(90deg, transparent 0%, #0004 5%, #000 18%);
-  z-index: -1;
-}
-.hero-art img,
-.cover img {
-  object-fit: cover;
-  object-position: center 49%;
-}
-.hero-art button {
-  position: absolute;
-  left: 15%;
-  width: 20%;
-  height: 57%;
-  top: 12%;
-  border-radius: 40%;
-  outline-offset: 1px;
-}
-.hero-art button:nth-of-type(2) {
-  left: 40%;
-}
-.hero-art button:nth-of-type(3) {
-  left: 66.5%;
-}
-.hero-art button span {
-  position: absolute;
-  bottom: 3%;
-  left: 50%;
-  color: white;
-  z-index: 1;
-  transform: translate(-50%, 6px);
-  font-size: 13px;
-  white-space: nowrap;
-  border-radius: 9px;
-  padding: 5px 11px;
-  background: #143c32dd;
-  opacity: 0;
-  transition:
-    opacity 0.15s,
-    transform 0.2s;
-}
-.hero-art button:hover span,
-.hero-art button:focus-visible span {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-.hero-copy {
-  position: relative;
-  padding-left: 5%;
-  pointer-events: none;
-  color: var(--ink);
-}
-.hero-actions {
-  pointer-events: auto;
-  gap: 14px;
-}
-.kicker {
-  color: var(--accent);
-  font-size: 14px;
-  font-weight: 650;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  letter-spacing: 0.05em;
-}
-.hero h1 {
-  font-size: clamp(39px, 4vw, 54px);
-  letter-spacing: -0.035em;
-  line-height: 1.21;
-  margin: 13px 0 16px;
-  color: #12372e;
-  font-weight: 820;
-}
-.hero h1 em {
-  color: var(--accent);
-  font-style: normal;
-  position: relative;
-}
-.hero h1 svg {
-  position: absolute;
-  width: 102%;
-  bottom: -6px;
-  height: 13px;
-  left: 0;
-  z-index: -1;
-}
-.hero p {
-  color: #465f58;
-  font-size: clamp(14px, 1.2vw, 16px);
-  margin-bottom: 26px;
-}
-.hero .btn {
-  min-height: 47px;
-  font-size: 15px;
-  padding-inline: 22px;
-  gap: 9px;
-  border-radius: 12px;
-}
-.hero .btn.primary {
-  box-shadow: 0 5px 14px #07694f23;
-}
-.hero .btn:not(.primary) {
-  color: #235147;
-  border-color: #99bfb1b8;
-  background: #ffffffb0;
-}
-.hero .btn:not(.primary):hover {
-  background: #fff;
-}
 .judge-card {
   display: flex;
   align-items: center;
@@ -368,20 +228,12 @@
   margin-bottom: 10px;
 }
 @media (max-width: 1100px) {
-  .hero-copy {
-    padding-left: 4%;
-  }
-  .hero-art {
-    width: 63%;
-  }
-  .hero-art img {
-    object-position: 48% 50%;
-  }
   .case-grid {
     gap: 16px;
   }
-  .case-info {
-    padding: 16px;
+  .case-info,
+  .project-card {
+    padding: 15px;
   }
   .case-info h3 {
     font-size: 16px;
@@ -389,48 +241,13 @@
   .case-info .round-arrow {
     display: none;
   }
-  .hero .btn {
-    padding-inline: 17px;
-    font-size: 14px;
-  }
-  .project-card {
-    padding: 15px;
-  }
 }
 @media (max-width: 940px) {
-  .hero {
-    min-height: 307px;
-  }
-  .hero h1 {
-    font-size: 36px;
-  }
-  .hero p {
-    max-width: 270px;
-    font-size: 14px;
-    margin-bottom: 17px;
-  }
-  .hero .btn {
-    min-height: 41px;
-    padding-inline: 14px;
-  }
-  .hero-art {
-    width: 62%;
-    mask-image: linear-gradient(90deg, transparent, #000 12%);
-  }
-  .hero-actions {
-    gap: 8px;
+  .case-grid {
+    gap: 13px;
   }
   .case-info h3 {
     font-size: 15px;
-  }
-  .case-info {
-    padding: 15px 12px;
-  }
-  .hero h1 {
-    margin: 9px 0 14px;
-  }
-  .case-grid {
-    gap: 13px;
   }
   .cover {
     aspect-ratio: 2;
@@ -442,69 +259,9 @@
     padding: 3px 8px;
   }
 }
-@media (max-width: 790px) and (min-width: 741px) {
-  .hero-art {
-    width: 61%;
-    height: 90%;
-    top: 10%;
-    mask-image:
-      linear-gradient(90deg, transparent, #000 14%), linear-gradient(0deg, #000 90%, transparent);
-    mask-composite: intersect;
-  }
-}
 @media (max-width: 740px) {
-  .home {
-    gap: 26px;
-  }
-  .hero {
-    border-radius: 19px;
-    aspect-ratio: auto;
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  .hero-copy {
-    padding: 24px 23px 0;
-    z-index: 1;
-    width: 100%;
-  }
-  .kicker {
-    font-size: 13px;
-  }
-  .hero h1 {
-    font-size: clamp(31px, 7vw, 39px);
-    line-height: 1.24;
-    margin: 10px 0;
-  }
-  .hero h1 br {
-    display: none;
-  }
-  .hero h1 svg {
-    bottom: -5px;
-    height: 10px;
-  }
-  .hero p {
-    max-width: 100%;
-    font-size: 13px;
-    margin: 16px 0;
-  }
-  .hero .btn {
-    padding-inline: 17px;
-  }
-  .hero-art {
-    order: 2;
-    width: 100%;
-    aspect-ratio: 2;
-    position: relative;
-    margin-top: 2px;
-    mask-image: linear-gradient(0deg, #000 0%, #000 82%, transparent 100%);
-  }
-  .hero-art button span {
-    bottom: 0;
-    font-size: 11px;
-    padding: 4px 6px;
-  }
   .case-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 15px;
   }
   .case-info {
@@ -521,50 +278,14 @@
   }
 }
 @media (max-width: 580px) {
-  .hero h1 br {
-    display: initial;
-  }
-  .hero h1 {
-    font-size: 36px;
-    line-height: 1.2;
-    margin: 10px 0 0;
-  }
-  .hero p {
-    font-size: 13px;
-  }
-  .case-grid {
-    grid-template-columns: 1fr;
-    gap: 17px;
-  }
+  .case-grid,
   .prop-row {
     grid-template-columns: 1fr;
   }
-  .hero-actions {
-    gap: 11px;
-  }
-  .hero-art {
-    margin-top: 7px;
-  }
-  .hero .btn {
-    min-height: 42px;
+  .case-grid {
+    gap: 17px;
   }
 }
-@media (max-width: 390px) {
-  .hero-copy {
-    padding: 19px 16px 0;
-  }
-  .hero .btn {
-    padding-inline: 12px;
-    font-size: 13px;
-  }
-  .hero-actions {
-    gap: 7px;
-  }
-  .hero h1 {
-    font-size: 31px;
-  }
-}
-
 .archive-list {
   margin-top: 25px;
 }

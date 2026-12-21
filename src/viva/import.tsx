@@ -31,6 +31,7 @@ import {
 import { Modal, Field, IconButton, num, DocIcon, Segments, go, useViva } from './shared'
 import { pathFor, type Tab } from './client'
 import { Login } from './account'
+import { methodFor } from './source-summary'
 
 type Entry = { doc: Draft; file?: File }
 const video = /\.(mp4|webm)$/i
@@ -60,7 +61,9 @@ function Preview({ doc, remove }: { doc: Draft; remove: () => void }) {
         <summary>
           <DocIcon kind={doc.kind} />
           <span className="clip">{doc.name}</span>
-          <small>{doc.parts.length} 段</small>
+          <small>
+            {methodFor(doc)} · {doc.parts.length} 段
+          </small>
           <ChevronsUpDown size={16} />
         </summary>
         <div className="preview-text">
@@ -148,11 +151,11 @@ export function Importer({
       const list = pair(files)
       if (list.length + count > MAX_DOCS)
         throw new VivaError('最多还能添加 ' + (MAX_DOCS - count) + ' 份材料。')
-      for (const { file, subtitle } of list) {
+      for (const [index, { file, subtitle }] of list.entries()) {
         batch.signal.throwIfAborted()
         const signal = AbortSignal.any([batch.signal, AbortSignal.timeout(180000)])
         const progress = (text: string) => {
-          if (!signal.aborted) setProgress(text)
+          if (!signal.aborted) setProgress(index + 1 + ' / ' + list.length + '　' + text)
         }
         try {
           const doc = await abortable(readDocument(file, progress, subtitle, signal), signal)
@@ -226,7 +229,13 @@ export function Importer({
       if (replace?.localKey) await forgetLocal(state.actor.id, replace.localKey).catch(() => {})
       setProgress('')
       show(null)
-      go(pathFor(result.project.id, 'overview'))
+      go(
+        pathFor(
+          result.project.id,
+          result.project.documents.length ? 'overview' : 'files',
+          docs.length ? 'walk' : undefined,
+        ),
+      )
       notify(
         lost
           ? '文字已保存。浏览器空间不足，部分原件未留存。'
@@ -312,7 +321,7 @@ export function Importer({
         {mode !== 'edit' && (
           <>
             <div className="row apart">
-              <h4>项目材料 {mode === 'create' && <span className="muted">可稍后添加</span>}</h4>
+              <h4>多模态材料 {mode === 'create' && <span className="muted">可稍后添加</span>}</h4>
               <Segments
                 label="添加方式"
                 value={tab}
@@ -352,9 +361,15 @@ export function Importer({
                     void load(Array.from(e.dataTransfer.files))
                   }}
                 >
-                  <UploadCloud size={30} />
+                  <span className="upload-types">
+                    <DocIcon kind="pdf" />
+                    <DocIcon kind="image" />
+                    <UploadCloud size={30} />
+                    <DocIcon kind="video" />
+                    <DocIcon kind="data" />
+                  </span>
                   <strong>拖放到这里，或点击选择文件</strong>
-                  <small>PDF、PPTX、DOCX、图片、文字、表格、代码、字幕</small>
+                  <small>文档分页 · 图片 OCR · 视频字幕定位 · 表格复算 · 代码索引</small>
                 </button>
                 <p className="hint">
                   文档 ≤ 28 MB。MP4 / WebM ≤ 300 MB，需与 SRT 或 VTT
@@ -467,11 +482,11 @@ export function Importer({
               ? '保存修改'
               : mode === 'create'
                 ? entries.length || text.trim()
-                  ? '创建并初审'
+                  ? '创建并查看分析'
                   : '创建项目'
                 : replace
-                  ? '替换并初审'
-                  : '添加并初审'}
+                  ? '替换并查看分析'
+                  : '添加并查看分析'}
             <ArrowRight size={16} />
           </button>
         </div>
@@ -524,7 +539,7 @@ export function useActions() {
       const s = await run({ op: 'example', sample })
       if (s?.project) {
         show(null)
-        go(pathFor(s.project.id, tab))
+        go(pathFor(s.project.id, tab, tab === 'overview' ? 'walk' : undefined))
       }
     },
   }

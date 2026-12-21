@@ -1,16 +1,20 @@
 # 问辩视觉资产
 
-工作台主视觉与评委头像采用内置 image_gen 生成的原创虚构人物图，路径为 `public/viva/panel.png`。评委头像使用同一张图的 CSS 取景，三维答辩厅由独立的几何场景渲染。
+当前首页和答辩厅使用实时建模场景。人物、灯光、环形木质评委席和材料展台见 [场景](../src/viva/studio-scenes.ts)、[角色与材质](../src/viva/atelier.ts) 和 [镜头](../src/viva/stage.ts)。头像及案例封面分别由 [Portrait](../src/viva/portrait.tsx) 和 [CaseArt](../src/viva/case-art.tsx) 绘制。WebGL 不可用时，使用 [SceneDrawing](../src/viva/scene.tsx) 保留选席和材料入口。
 
-## 原始生成提示
+## 历史版本插图
+
+以下生成记录供追溯。旧版使用 `public/viva/panel.png` 作为首页主图和评委头像。当前界面不再引用这张图及下列三张封面。
+
+### 原始生成提示
 
 Use case: stylized-concept
 Asset type: original premium 3D illustration for the right half of the homepage of a Chinese university web platform for mock project defense.
 Primary request: A beautifully designed miniaturized modern university jury auditorium, a charming physical designer-toy diorama, three expressive adult East Asian professors on a panel, seated side by side facing the viewer in intelligent listening poses behind a single graceful wide curved dark petrol-teal conference desk. Wide landscape 2:1 composition. An intimate medium-wide slightly elevated nearly front view like a candidate looking in from the audience. Three excellent original stylized 3D professional adult character sculptures with polished faces, distinct glossy sculpted hair shapes, visible eyes, subtly different poses. Left a smart middle-aged male engineering professor, gray temples, dark round glasses, off-white shirt under navy blazer, silver laptop. Center a confident slightly forward female chair with chin-length dark bob, beautiful jade blazer, ivory collar, one small hand resting near chin. Right younger male juror, caramel brown neatly textured hair, cream overshirt over muted apricot tee, pencil taking notes. Three slim black gooseneck conference microphones, tiny glasses of water and warm ivory paper documents. Exquisite little architectural cutaway stage, pale bleached oak tabletop, ribbed dark green curved desk with a softly glowing thin inset mint line. Behind, an abstract staggered architectural wall of luminous frosted aquamarine glass arcs, a pale mint curved presentation screen with only a very subtle embossed geometric orbit motif, one tall little leafy plant at the right wing and warm light oak slats. Soft premium morning studio lighting from upper left, contact shadows, tasteful depth of field, tactile details, clean airy composition. Materials in a tightly curated palette of peppermint, deep teal, cream and honey, no violet. Background at edges seamless very pale mint to blend into #e2f4ef, soft ground shadows, no hard rectangular room edges at left. Use the entire image for the diorama, center all three judges with heads fully in view, no characters clipped. Emphasis on human faces not room. High-end octane product rendering, soft friendly sophisticated, rich contact shadows and realistic material detail, not uncanny or overblown. No labels, no writing, no typography, no watermarks, no podium blocking the front, no fourth person, no audience.
 
-## 案例封面
+### 案例封面
 
-三张原创封面也使用内置 image_gen 单独生成。网站通过 Next Image 适配不同显示尺寸。
+旧版三张封面使用内置 image_gen 分别生成。
 
 ### `public/viva/forge.png`
 

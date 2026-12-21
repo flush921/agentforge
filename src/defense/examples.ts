@@ -231,10 +231,10 @@ export function forgeQuestions(project: Project): Issue[] {
     risk: 'high',
   })
   add({
-    role: 'tech',
+    role: 'data',
     title: '复杂任务也能省六成吗？',
     question:
-      '视频中“节省六成以上”的结论用了怎样的基线？如果只保留最低要求为 L3 的题和 L4 题，这个数字还成立吗？',
+      '片子里说能省六成。我平时拿来做的都是复杂任务，还能省这么多吗？这个结论是跑出来的，还是用以前的消耗估的？',
     why: '全量题的分布包含很多简单任务，且各级别的成本来自历史样本。',
     advice: '同时说明基线、历史均值、任务分布和复杂子集的估算值。',
     refs: [r('speech', 1), r('paper', 1), r('experiments', 1), r('experiments', 2)],
@@ -248,6 +248,10 @@ export function forgeQuestions(project: Project): Issue[] {
       '一个学生只想做出选择，为什么需要看这么多编排节点？你们如何知道他最后作出的选择更好？',
     why: '目前的路由评测衡量任务分级，不能直接测量用户决策质量。',
     advice: '明确现在能证明的范围，给出一次同任务、同材料的用户对照测试方案。',
+    probes: [
+      '你能拿一个具体的选择，指出哪一步会让这个学生改变主意吗？',
+      '如果把编排节点都藏起来，用户还能感受到什么区别？',
+    ],
     refs: [r('brief'), r('paper')],
     risk: 'normal',
   })

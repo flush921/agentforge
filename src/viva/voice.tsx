@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  Mic,
-  Square,
-  Volume2,
-  VolumeX,
-  Trash2,
-  AudioLines,
-  Headphones,
-  Download,
-} from 'lucide-react'
-import { type Role } from '@/defense/core'
+import { Mic, Square, Trash2, AudioLines, Headphones, Download } from 'lucide-react'
 import { IconButton, Modal, useViva } from './shared'
 
 interface Recognition {
@@ -36,84 +26,6 @@ function speechEngine() {
   }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
-export function ReadAloud({
-  text,
-  role,
-  speaking,
-  onSpeak,
-}: {
-  text: string
-  role: Role
-  speaking: boolean
-  onSpeak: (b: boolean) => void
-}) {
-  const { notify } = useViva()
-  const utter = useRef<SpeechSynthesisUtterance | null>(null)
-  useEffect(() => {
-    return () => {
-      if (utter.current) {
-        utter.current.onend = utter.current.onerror = null
-        utter.current = null
-        window.speechSynthesis?.cancel()
-        onSpeak(false)
-      }
-    }
-  }, [text, role, onSpeak])
-  function speak() {
-    const engine = window.speechSynthesis
-    if (!engine || !window.SpeechSynthesisUtterance)
-      return notify('此浏览器未提供语音朗读。可直接阅读文字问题。', true)
-    if (speaking) {
-      engine.cancel()
-      onSpeak(false)
-      return
-    }
-    engine.cancel()
-    const line = new SpeechSynthesisUtterance(text)
-    utter.current = line
-    line.lang = 'zh-CN'
-    line.pitch = role === 'data' ? 1.05 : role === 'tech' ? 0.86 : 0.94
-    line.rate = role === 'tech' ? 0.93 : 1
-    const voices = engine.getVoices().filter((v) => /^zh[-_]?(cn|hans)/i.test(v.lang))
-    const voice = voices.find((v) => v.localService) ?? voices[0]
-    if (voice) line.voice = voice
-    const finish = () => {
-      if (utter.current === line) {
-        onSpeak(false)
-        utter.current = null
-      }
-    }
-    line.onend = finish
-    line.onerror = (e) => {
-      if (utter.current === line && !['interrupted', 'canceled'].includes(e.error))
-        notify('语音朗读不可用。请检查系统的中文语音包。', true)
-      finish()
-    }
-    try {
-      onSpeak(true)
-      engine.speak(line)
-    } catch {
-      finish()
-      notify('系统暂时无法朗读，请阅读文字。', true)
-    }
-  }
-  return (
-    <button type="button" className="link" onClick={speak}>
-      {speaking ? (
-        <>
-          <VolumeX size={16} />
-          停止朗读
-        </>
-      ) : (
-        <>
-          <Volume2 size={16} />
-          朗读问题
-        </>
-      )}
-    </button>
-  )
-}
-// Dictation is opt-in. Recording and playback use a local Blob and never enter an API request.
 export function VoiceInput({
   append,
   start,

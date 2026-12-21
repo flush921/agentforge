@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 export const projectAreas = {
-  overview: '评审台',
+  overview: '多模态分析',
   files: '项目材料',
   graph: '证据图谱',
   room: '答辩厅',

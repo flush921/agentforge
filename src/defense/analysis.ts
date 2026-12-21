@@ -16,7 +16,9 @@ import {
 import { indexOfEvidence, unique, excerpt, tokens } from './retrieve'
 import { tabulate, rowsOf } from './tables'
 import { forgeQuestions } from './examples'
+import { engineeringBrief, followUp } from './panel'
 import { calculate, pct, samePercent, toolSummary } from './numbers'
+import { compareReadings, routeExplained, costExplained } from './statements'
 
 const norm = (t: string) =>
   t
@@ -64,14 +66,14 @@ const reduce = new RegExp(
 )
 const titleRE =
   /(?:正确率|命中率|通过率|成功率|准确率|回收率|达标率|召回率|覆盖率|精确率|检出率|有效率|节水率|节省|节约|下降|减少|降低|缩短|降幅|降低了|accuracy|saving)/gi
-const percent = /(\d{1,3}(?:\.\d{1,4})?)%/
+const percent = /(?<![\d.+-])(\d{1,3}(?:\.\d{1,4})?)%/
 export type Computable = { kind: 'fraction' | 'reduction'; a: number; b: number; unit: string }
 // 只对识别出明确分子、分母或前后值的语句做运算。百分比本身不作为另一条原始观测。
 export function inferPair(input: string): Computable | null {
   const s = norm(input)
   if (rowsOf(input)) {
     const table = tabulate([{ text: input, file: '', label: '', doc: 'source', n: 0 }])
-    if (table) return { kind: table.kind, a: table.a, b: table.b, unit: table.unit }
+    return table ? { kind: table.kind, a: table.a, b: table.b, unit: table.unit } : null
   }
   for (const [re, kind, reverse] of [
     [div1, 'fraction', true],
@@ -79,14 +81,22 @@ export function inferPair(input: string): Computable | null {
     [reduce, 'reduction', true],
   ] as const) {
     const m = s.match(re)
-    if (!m || s[(m.index ?? 0) + m[0].length] === '%' || (m[2] && m[4] && m[2] !== m[4])) continue
+    if (
+      !m ||
+      /[\d%‰]/.test(s[(m.index ?? 0) + m[0].length] ?? '') ||
+      (m[2] && m[4] && m[2].toLowerCase() !== m[4].toLowerCase())
+    )
+      continue
+    if (kind === 'fraction' && (!Number.isInteger(Number(m[1])) || !Number.isInteger(Number(m[3]))))
+      continue
+    if (kind === 'reduction' && !!m[2] !== !!m[4] && (m[2] === '万' || m[4] === '万')) continue
     const a = Number(m[reverse ? 3 : 1]),
       b = Number(m[reverse ? 1 : 3])
     if (calculate(kind, a, b) !== null && (kind === 'fraction' || a <= b))
       return { kind, a, b, unit: m[2] || m[4] || '' }
   }
   const fraction = s.match(
-    /(?:正确|命中|通过|准确|成功|识别|答对|达标|有效|accuracy)[^%\d。]{0,12}(\d{1,9})\/(\d{1,9})(?![\d/])/i,
+    /(?:正确|命中|通过|准确|成功|识别|答对|达标|有效|accuracy)[^%\d。]{0,12}(\d{1,9})\/(\d{1,9})(?![\d/%‰.])/i,
   )
   if (fraction && calculate('fraction', +fraction[1]!, +fraction[2]!) !== null)
     return { kind: 'fraction', a: +fraction[1]!, b: +fraction[2]!, unit: '' }
@@ -100,7 +110,7 @@ export function claims(text: string) {
       .slice(m.index + m[0].length, m.index + m[0].length + 24)
       .split(/[。；!?！？，,]/)[0]!
     const val = rest.match(percent)
-    if (!val || val.index! > 10) continue
+    if (!val || val.index! > 10 || Number(val[1]) > 100) continue
     out.push({
       metric: m[0],
       number: Number(val[1]),
@@ -250,19 +260,55 @@ export function localReview(project: Project, focus = '') {
   const values = parts.flatMap((p) => claims(p.text).map((c) => ({ ...c, p })))
   if (focus) {
     const matched = search(focus, 3, true)
-    if (matched.length)
+    const source = matched[0]
+    if (source) {
+      const topic = focus
+        .trim()
+        .replace(/[。？?！!]+$/, '')
+        .slice(0, 54)
+      const role: Role =
+        /耗费|成本|节省|省了|基线|分母|样本|准确率|正确率|数据集|评测|标注|统计|实验|增幅|降幅|百分比|口径|验证效果|对照|\d%/.test(
+          topic,
+        )
+          ? 'data'
+          : /价值|受众|用户体验|用户需求|人群|市场|竞品|推广|反馈|使用场景|交互|创新点/.test(topic)
+            ? 'product'
+            : 'tech'
+      const prompt = {
+        tech: `关于“${topic}”，能用一次真实操作讲讲你们具体是怎么做的吗？我想知道你们自己的代码接手了哪一步。`,
+        data: `我想再核对一下“${topic}”。打开「${source.file}」的${source.label}，能从这里带我算一遍吗？还缺哪条记录？`,
+        product: `咱们聊一下“${topic}”。挑一个真的会用它的人，他平时怎么做这件事，换成你们的产品会有什么不同？`,
+      }
       add(
-        'tech',
+        role,
         '本轮指定追问',
-        `围绕“${focus.slice(0, 90)}”，请结合「${matched[0]!.file}」说明你们的判断。哪些条件会推翻它？`,
-        '优先检查你指定的评审重点。',
-        '给出一条可回到材料定位的证据，并说明适用条件。',
+        prompt[role],
+        '优先讨论你指定的评审重点。',
+        '先指出原文，再对照你们实际做过的工作说明。',
         matched,
       )
+    }
   }
-  if (project.sample !== 'forge' || issues.length < 3) {
+  const hasOriginal =
+    project.sample === 'forge' && issues.filter((q) => q.origin === 'example').length === 3
+  // A supplement to a case is a new source. Check its claims alongside the fixed
+  // walkthrough, without counting the walkthrough's built-in observations twice.
+  const originals = new Set(['paper', 'speech', 'brief', 'code', 'experiments'])
+  const incoming = hasOriginal ? values.filter((v) => !originals.has(v.p.doc)) : values
+  if (incoming.length) {
     const seen = new Set<string>()
-    for (const v of values) {
+    for (const v of incoming) {
+      if (
+        hasOriginal &&
+        v.p.label.startsWith('视频帧') &&
+        /路由/.test(v.p.text) &&
+        /准确率/.test(v.metric) &&
+        v.number === 86.7
+      ) {
+        const q = issues.find((q) => q.check?.kind === 'accuracy')
+        if (q && q.refs.length < 6) q.refs = unique([...q.refs, refOf(v.p)])
+        continue
+      }
       if (seen.has(v.metric) || issues.length >= 5) continue
       seen.add(v.metric)
       const other = values.find(
@@ -333,6 +379,7 @@ export function localReview(project: Project, focus = '') {
         )
     }
   }
+  if (hasOriginal) return issues
   for (const role of ['data', 'tech', 'product'] as const) {
     if (issues.some((q) => q.role === role)) continue
     const support = roleContext(project, role, focus, parts, search)
@@ -358,20 +405,28 @@ export function localReview(project: Project, focus = '') {
         '给出证据位置、具体样本和测量方法。',
         support.slice(0, 2),
       )
-    else if (role === 'tech')
+    else if (role === 'tech') {
+      const design = engineeringBrief(
+        project,
+        [project.title, project.about, ...parts.slice(0, 20).map((p) => p.text.slice(0, 260))].join(
+          ' ',
+        ),
+      )
+      const linked = unique([...search(design.question, 2, true), ...support]).slice(0, 3)
       add(
         role,
-        '如何复现实验？',
-        `围绕“${claim}”，请选一个真实输入，说明系统怎样处理它，以及失败时如何识别和恢复。`,
-        '技术评委需要一条从输入到输出都可观察的路径。',
-        '指出具体输入、关键处理、验证方法和失败情形。',
-        support.slice(0, 3),
+        design.title,
+        design.question,
+        '技术评委希望跟着一次真实输入看清负责处理的模块。',
+        '指出实际输入、处理逻辑和最终输出，讲清楚你们自己做了什么。',
+        linked,
       )
-    else
+      issues.at(-1)!.probes = design.probes
+    } else
       add(
         role,
         '用户从中获得了什么？',
-        `“${claim}”对应哪位用户的哪次操作？相比原来的做法，什么结果能说明它确实有用？`,
+        `「${project.title}」最先要帮到的是谁？你能拿那个人每天都要做的一件事，演示一下用了它以后有什么区别吗？`,
         '需要把产品主张和具体任务联系起来。',
         '给出使用者、原流程和可比较的结果，限定适用范围。',
         support.slice(0, 3),
@@ -411,22 +466,15 @@ export function evaluate(
         '尚未关联允许两个级别的原始记录。',
         '请用第 08 题的标注证明这几轮预测也可以计入。',
       )
-    if (
-      !/(双标签|双重|二选一|L3.{0,10}L4|两个级别)/i.test(input) ||
-      !/(52\/60|52轮|52次|五十二|86\.7)/.test(input) ||
-      !/[4四](次|轮|个|条)/.test(input) ||
-      /(准确率|实际|应为|应改成|正确值)(是|为|改成|应该是)?80%/.test(input)
-    )
+    if (!routeExplained(input))
       return needs(
         '评委仍不能把当前回答与 60 轮数据对齐。',
-        '哪些预测落在矩阵对角线之外却仍算正确？请说明原因和最终命中数。',
+        '请说明有几道题接受多个级别、矩阵外还能计入几轮，再给出命中轮数和总轮数。',
       )
   } else if (q.check?.kind === 'cost') {
     if (
       !refs.some((r) => (r.doc === 'experiments' && r.n > 0) || (r.doc === 'paper' && r.n === 1)) ||
-      !/估算|估计|历史均值|预估/.test(input) ||
-      !/L4|全量|满配/i.test(input) ||
-      !/20\.9|约21%|约两成/.test(input)
+      !costExplained(input)
     )
       return needs(
         '请同时给出历史成本的计算方式与复杂子集结果。',
@@ -438,12 +486,15 @@ export function evaluate(
     const supported = pair.sources?.length
       ? pair.sources.some((s) => refs.some((r) => keyOf(s) === keyOf(r)))
       : norm(evidence).includes(String(pair.a)) && norm(evidence).includes(String(pair.b))
-    const exactClaim = Array.from(input.matchAll(/(?<![\d.-])(-?\d{1,5}(?:\.\d+)?)%/g)).some(
-      (m) => Math.abs(Number(m[1]) - observed * 100) <= 0.050001,
-    )
+    const checked = compareReadings(input, pair)
+    if (checked.conflict)
+      return needs(
+        '回答中的比例与引用数据或分组对不上。',
+        '请分别列出整体和各组结果，说明哪个是原稿的数字、哪个是实际测得的值。',
+      )
     if (
       !supported ||
-      !exactClaim ||
+      !checked.exact ||
       !/(样本|试点|仅|只|范围|场景|条件|不能|限于|这批|分母|边界|期间)/.test(input)
     )
       return needs(
@@ -454,9 +505,12 @@ export function evaluate(
       pair.claim !== undefined &&
       !samePercent(observed, pair.claim, pair.digits) &&
       !amend &&
-      !/(不同|另一个|两组|另一次|不一致|更正|修正|改为|应为|撤回)/.test(input)
+      !checked.distinguished
     )
-      return needs('两处数字依然存在差异。', '请说明是否来自不同观测，或明确修订原来的陈述。')
+      return needs(
+        '当前解释还不能证实原来的陈述。',
+        '若原数字只对应一个子组，请给出组名、该组和整体的比例。若要改动原数字，请切换到「提交修订稿」。',
+      )
     if (
       pair.groups?.length &&
       !(
@@ -472,13 +526,10 @@ export function evaluate(
     const common = new Set(tokens(evidence))
     const matches = new Set(tokens(body).filter((w) => w.length > 1 && common.has(w)))
     if (!core || matches.size < 2 || input.length < 24)
-      return needs('目前的回答与引用材料之间缺少明确联系。', q.advice)
+      return needs('目前的回答与引用材料之间缺少明确联系。', followUp(project, q, body))
     // 不用字数或相似度判定开放回答正确；交给队友或联网评委复核。
     if (!amend)
-      return needs(
-        '已经记录出处与回答。开放问题需要进一步核查。',
-        '可请团队复核，或提交注明范围的修订陈述。',
-      )
+      return needs('已经记录出处与回答。开放问题需要进一步核查。', followUp(project, q, body))
   }
   if (amend && input.length < 20) return needs('修订陈述过短，缺少必要的条件。', q.advice)
   const ok = amend ? 'revised' : 'justified'

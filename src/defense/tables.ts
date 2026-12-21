@@ -139,14 +139,22 @@ function unpack(p: Passage): ParsedBatch | null {
   if (!rows) return null
   const [headers, ...data] = rows
   const h = headers!.map(col)
-  const pair = (
+  const pairs = (
     [
       [correct, total, 'counts'],
       [pred, truth, 'predictions'],
       [after, before, 'change'],
     ] as const
-  ).find(([a, b]) => h.some((x) => a.test(x)) && h.some((x) => b.test(x)))
-  if (!pair) return null
+  ).filter(([a, b]) => h.some((x) => a.test(x)) && h.some((x) => b.test(x)))
+  if (
+    pairs.length !== 1 ||
+    new Set(h).size !== h.length ||
+    h.some((x) => !x) ||
+    h.filter((x) => groups.test(x)).length > 1 ||
+    h.filter((x) => unit.test(x)).length > 1
+  )
+    return null
+  const pair = pairs[0]!
   const [a, b, mode] = pair
   const ai = h.findIndex((x) => a.test(x)),
     bi = h.findIndex((x) => b.test(x))
@@ -172,7 +180,12 @@ function unpack(p: Passage): ParsedBatch | null {
         .split(/[/|、]/)
         .map((x) => x.trim())
         .filter(Boolean)
-      if (!acceptable.length) return null
+      if (
+        !acceptable.length ||
+        /^(?:[=+@]|-\D)/.test(v) ||
+        acceptable.some((v) => /^(?:[=+@]|-\D)/.test(v))
+      )
+        return null
       row.push({ label, num: Number(acceptable.includes(v)), den: 1, source: refOf(p) })
     } else {
       if (!number.test(v) || !number.test(w)) return null

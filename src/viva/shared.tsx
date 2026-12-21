@@ -33,6 +33,7 @@ import {
   verdicts,
 } from '@/defense/core'
 import { type Route } from './client'
+import { Portrait } from './portrait'
 export type Message = { body: string; type: 'ok' | 'error' | 'conflict' }
 export type Shell = {
   state: Snapshot
@@ -65,23 +66,16 @@ export const num = (v: number) =>
 export function Logo() {
   return (
     <a className="brand" href="#/home" aria-label="问辩工作台">
-      <svg width="39" height="39" viewBox="0 0 48 48" fill="none" aria-hidden="true">
-        <rect width="48" height="48" rx="13" fill="currentColor" />
-        <path
-          d="M9 14a4 4 0 0 1 4-4h15a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4h-6l-8 6v-6h-1a4 4 0 0 1-4-4Z"
-          fill="#fff"
-        />
-        <path
-          d="M36 18a4 4 0 0 1 4 4v9a4 4 0 0 1-4 4v5l-7-5h-9v-3l4-2h4a7 7 0 0 0 7-7v-5Z"
-          fill="#9eebca"
-        />
-        <path
-          d="M15 18l4 4 7-7"
-          stroke="currentColor"
-          strokeWidth="3.2"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
+      <svg width="40" height="40" viewBox="0 0 44 44" fill="none" aria-hidden="true">
+        <rect width="44" height="44" rx="14" fill="currentColor" />
+        <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.65">
+          <path
+            d="M8.5 16V26L22 32.5 35.5 26V16M13.5 11.5V19.3L22 23.5 30.5 19.3V11.5"
+            stroke="#f9faed"
+          />
+          <path d="M22 23V32" stroke="#f9faed" />
+        </g>
+        <circle cx="22" cy="12.5" r="3.65" fill="#ffd38c" />
       </svg>
       <span>问辩</span>
     </a>
@@ -94,7 +88,9 @@ export function Face({ id, size = 40 }: { id: Role; size?: number }) {
       aria-label={judge(id).name}
       role="img"
       style={{ width: size, height: size }}
-    />
+    >
+      <Portrait role={id} />
+    </span>
   )
 }
 export function Avatar({ name, size = 32 }: { name: string; size?: number }) {

@@ -26,6 +26,8 @@ import { useViva, useProject, Status, Face, IconButton, To, Empty, Segments } fr
 import { Citations, NoMaterials } from './evidence'
 import { OpenLab } from './calculation'
 import { TaskForm } from './team'
+import { OrbitView } from './orbit'
+import { connect, subjects, orbitLegend } from '@/defense/knowledge'
 
 const column = ['原文片段', '评审问题', '答辩与整改']
 const symbols = {
@@ -87,25 +89,47 @@ function makeGraph(p: SessionProject, qs: Issue[]) {
   }
 }
 
-export function EvidenceGraph() {
+export function EvidenceGraph({ track }: { track: (id: string) => void }) {
   const { route, show } = useViva()
   const p = useProject()
   const [status, filter] = useState<'all' | 'open'>('all')
-  const [key, pick] = useState(route.item ?? p.issues[0]?.id)
-  const [focus, scope] = useState(route.item ?? '')
+  const doc = p.documents.find((d) => 'source-' + d.id === route.item)
+  const pool = useMemo(
+    () => (doc ? p.issues.filter((q) => q.refs.some((r) => r.doc === doc.id)) : p.issues),
+    [doc, p.issues],
+  )
+  const source = doc && pool[0]?.refs.find((r) => r.doc === doc.id)
+  const [key, selectNode] = useState(source ? keyOf(source) : (route.item ?? pool[0]?.id))
+  const [focus, scope] = useState('')
+  const [view, switchView] = useState<'orbit' | 'paths'>('orbit')
   const [zoom, resize] = useState(1)
   const qs = useMemo(
-    () => p.issues.filter((q) => (!focus || q.id === focus) && (status === 'all' || !resolved(q))),
-    [p.issues, status, focus],
+    () => pool.filter((q) => (!focus || q.id === focus) && (status === 'all' || !resolved(q))),
+    [pool, status, focus],
   )
   const { edges, nodes, lookup, height, refs, answers, tasks } = useMemo(
     () => makeGraph(p, qs),
     [p, qs],
   )
-  const selected = key && lookup.has(key) ? key : qs[0]?.id
-  const linked = new Set(
-    edges.flatMap((e) => (e.from === selected ? [e.to] : e.to === selected ? [e.from] : [])),
+  const topics = useMemo(() => subjects(p, qs, refs), [p, qs, refs])
+  const { vertices, links } = useMemo(() => connect(nodes, edges, topics), [nodes, edges, topics])
+  const showing = view === 'orbit' ? vertices : nodes
+  const selected = key && showing.some((x) => x.key === key) ? key : qs[0]?.id
+  function pick(key: string) {
+    selectNode(key)
+    const related =
+      pool.find((q) => q.id === key)?.id ??
+      answers.find((a) => a.id === key)?.issue ??
+      tasks.find((t) => t.id === key)?.issue
+    if (related) track(related)
+  }
+  const relations = links.filter(
+    (e) =>
+      (view === 'orbit' || (lookup.has(e.from) && lookup.has(e.to))) &&
+      (e.from === selected || e.to === selected),
   )
+  const linked = new Map(relations.map((e) => [e.from === selected ? e.to : e.from, e.relation]))
+  const concept = topics.find((t) => t.key === selected)
   const q = qs.find((q) => selected === q.id)
   const ref = refs.find((r) => selected === keyOf(r))
   const a = answers.find((a) => selected === a.id)
@@ -115,13 +139,24 @@ export function EvidenceGraph() {
     <>
       <div className="review-head">
         <div>
-          <h2>证据图谱</h2>
+          <h2>
+            证据图谱 <span className="concept-tally">{topics.length} 个知识点</span>
+          </h2>
           <p>
             材料 V{p.revision} · {refs.length} 处原文 · {qs.length} 条问题 · {answers.length} 轮回答
             · {tasks.length} 项整改
           </p>
         </div>
         <div className="row wrap">
+          <Segments
+            label="图谱视角"
+            value={view}
+            items={[
+              ['orbit', '三维知识图谱'],
+              ['paths', '平面取证路径'],
+            ]}
+            choose={switchView}
+          />
           <Segments
             label="筛选问题"
             value={status}
@@ -132,6 +167,13 @@ export function EvidenceGraph() {
             choose={(x) => {
               filter(x)
               scope('')
+              const match =
+                pool.find((q) => q.id === selected && (x === 'all' || !resolved(q))) ??
+                pool.find((q) => x === 'all' || !resolved(q))
+              if (match) {
+                selectNode(match.id)
+                track(match.id)
+              }
             }}
           />
           <select
@@ -140,11 +182,11 @@ export function EvidenceGraph() {
             aria-label="聚焦问题"
             onChange={(e) => {
               scope(e.target.value)
-              pick(e.target.value)
+              pick(e.target.value || qs[0]?.id || '')
             }}
           >
             <option value="">全部问题</option>
-            {p.issues
+            {pool
               .filter((q) => status === 'all' || !resolved(q))
               .map((q) => (
                 <option value={q.id} key={q.id}>
@@ -154,99 +196,147 @@ export function EvidenceGraph() {
           </select>
         </div>
       </div>
+      {doc && (
+        <div className="source-focus row">
+          <FileText size={17} />
+          <span className="clip flex1" title={doc.name}>
+            引用「{doc.name}」的 {pool.length} 道题
+          </span>
+          <a className="link" href={'#/' + pathFor(p.id, 'graph', q?.id)}>
+            查看完整图谱
+            <ArrowUpRight size={14} />
+          </a>
+        </div>
+      )}
       {!nodes.length ? (
         <Empty title="暂无关联问题" icon={Network}>
-          <To path={pathFor(p.id)}>返回评审台</To>
+          <To path={pathFor(p.id)}>返回多模态分析</To>
         </Empty>
       ) : (
-        <div className="network">
+        <div className={'network network-' + view}>
           <div className="card">
-            <div className="row graph-top apart">
-              <div className="row">
-                {column.map((s, i) => (
-                  <small key={i}>
-                    <i className={'point p' + i} />
-                    {s}
-                  </small>
-                ))}
-              </div>
-              <div className="row">
-                <IconButton
-                  label="缩小图谱"
-                  icon={ZoomOut}
-                  disabled={zoom < 0.65}
-                  onClick={() => resize(zoom - 0.15)}
-                />
-                <button type="button" className="link" title="还原视图" onClick={() => resize(1)}>
-                  {Math.round(zoom * 100)}%
-                </button>
-                <IconButton
-                  label="放大图谱"
-                  icon={ZoomIn}
-                  disabled={zoom > 1.4}
-                  onClick={() => resize(zoom + 0.15)}
-                />
-              </div>
-            </div>
-            <div className="graph-scroll">
-              <div style={{ width: 768 * zoom, height: height * zoom, margin: 'auto' }}>
-                <div
-                  className="graph-area"
-                  style={{ width: 768, height, transform: `scale(${zoom})` }}
-                >
-                  <svg aria-hidden="true" width={768} height={height}>
-                    {edges.map(({ from, to }) => {
-                      const left = lookup.get(from),
-                        right = lookup.get(to)
-                      if (!left || !right) return null
-                      const x = left.x + 211,
-                        y = left.y + 31,
-                        r = right.y + 31
-                      const active = selected === to || selected === from
-                      return (
-                        <path
-                          key={from + '_' + to}
-                          d={`M${x} ${y} C ${x + 47} ${y}, ${right.x - 47} ${r}, ${right.x} ${r}`}
-                          fill="none"
-                          stroke={active ? '#0e9b74' : '#c7d5d1'}
-                          strokeWidth={active ? 2 : 1.4}
-                        />
-                      )
-                    })}
-                  </svg>
-                  {nodes.map((n) => {
-                    const Icon = symbols[n.kind]
-                    return (
-                      <button
-                        title={n.title}
-                        onClick={() => pick(n.key)}
-                        key={n.key}
-                        className={'graph-node p' + n.col + (linked.has(n.key) ? ' linked' : '')}
-                        style={{ left: n.x, top: n.y }}
-                        aria-pressed={selected === n.key}
-                      >
-                        <span>
-                          <Icon size={17} />
-                        </span>
-                        <span className="flex1">
-                          <strong className="clip">{n.title}</strong>
-                          <small className="clip">{n.sub}</small>
-                        </span>
-                      </button>
-                    )
-                  })}
-                  {!answers.length && !tasks.length && (
-                    <div className="graph-blank">
-                      开始答辩或创建任务后
-                      <br />
-                      在此查看关联
-                    </div>
-                  )}
+            {view === 'orbit' && selected ? (
+              <OrbitView
+                nodes={vertices}
+                links={links}
+                selected={selected}
+                choose={pick}
+                fallback={() => switchView('paths')}
+              />
+            ) : (
+              <>
+                <div className="row graph-top apart">
+                  <div className="row">
+                    {column.map((s, i) => (
+                      <small key={i}>
+                        <i className={'point p' + i} />
+                        {s}
+                      </small>
+                    ))}
+                  </div>
+                  <div className="row">
+                    <IconButton
+                      label="缩小图谱"
+                      icon={ZoomOut}
+                      disabled={zoom < 0.65}
+                      onClick={() => resize(zoom - 0.15)}
+                    />
+                    <button
+                      type="button"
+                      className="link"
+                      title="还原视图"
+                      onClick={() => resize(1)}
+                    >
+                      {Math.round(zoom * 100)}%
+                    </button>
+                    <IconButton
+                      label="放大图谱"
+                      icon={ZoomIn}
+                      disabled={zoom > 1.4}
+                      onClick={() => resize(zoom + 0.15)}
+                    />
+                  </div>
                 </div>
-              </div>
-            </div>
+                <div className="graph-scroll">
+                  <div style={{ width: 768 * zoom, height: height * zoom, margin: 'auto' }}>
+                    <div
+                      className="graph-area"
+                      style={{ width: 768, height, transform: `scale(${zoom})` }}
+                    >
+                      <svg aria-hidden="true" width={768} height={height}>
+                        {edges.map(({ from, to }) => {
+                          const left = lookup.get(from),
+                            right = lookup.get(to)
+                          if (!left || !right) return null
+                          const x = left.x + 211,
+                            y = left.y + 31,
+                            r = right.y + 31
+                          const active = selected === to || selected === from
+                          return (
+                            <path
+                              key={from + '_' + to}
+                              d={`M${x} ${y} C ${x + 47} ${y}, ${right.x - 47} ${r}, ${right.x} ${r}`}
+                              fill="none"
+                              stroke={active ? '#0e9b74' : '#c7d5d1'}
+                              strokeWidth={active ? 2 : 1.4}
+                            />
+                          )
+                        })}
+                      </svg>
+                      {nodes.map((n) => {
+                        const Icon = symbols[n.kind]
+                        return (
+                          <button
+                            title={n.title}
+                            onClick={() => pick(n.key)}
+                            key={n.key}
+                            className={
+                              'graph-node p' + n.col + (linked.has(n.key) ? ' linked' : '')
+                            }
+                            style={{ left: n.x, top: n.y }}
+                            aria-pressed={selected === n.key}
+                          >
+                            <span>
+                              <Icon size={17} />
+                            </span>
+                            <span className="flex1">
+                              <strong className="clip">{n.title}</strong>
+                              <small className="clip">{n.sub}</small>
+                            </span>
+                          </button>
+                        )
+                      })}
+                      {!answers.length && !tasks.length && (
+                        <div className="graph-blank">
+                          开始答辩或创建任务后
+                          <br />
+                          在此查看关联
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
-          <aside className="card padded stack">
+          <aside className="card padded stack" key={selected}>
+            {concept && (
+              <>
+                <div className="row apart">
+                  <span className="concept-badge">
+                    <Network size={14} />
+                    知识点
+                  </span>
+                  <small>按原词关联</small>
+                </div>
+                <h2>{concept.title}</h2>
+                <p className="hint">
+                  在 {concept.refs.length} 处引用中出现，关联 {concept.issues.length}{' '}
+                  道问题。点开原文核对语境。
+                </p>
+                <Citations refs={concept.refs} query={concept.title} />
+              </>
+            )}
             {q && (
               <>
                 <div className="row">
@@ -263,7 +353,7 @@ export function EvidenceGraph() {
                 )}
                 <Citations refs={q.refs} compact />
                 <To path={pathFor(p.id, 'room', q.id)} bold>
-                  去答辩
+                  开始评审
                 </To>
                 <button className="btn" onClick={() => show(<TaskForm issue={q.id} />)}>
                   <ClipboardCheck size={16} />
@@ -308,14 +398,24 @@ export function EvidenceGraph() {
                 </To>
               </>
             )}
-            {!q && (
+            {linked.size > 0 && (
               <div className="stack tight">
-                <h4>关联节点</h4>
-                {nodes
+                <h4>关联节点 · {linked.size}</h4>
+                {showing
                   .filter((n) => linked.has(n.key))
+                  .sort((a, b) => Number(b.kind === 'concept') - Number(a.kind === 'concept'))
                   .map((n) => (
                     <button key={n.key} className="row graph-link" onClick={() => pick(n.key)}>
-                      <span className="clip flex1">{n.title}</span>
+                      <span
+                        className="relation"
+                        style={{ borderLeftColor: orbitLegend[n.kind].color }}
+                      >
+                        {linked.get(n.key)}
+                      </span>
+                      <span className="clip flex1">
+                        {n.title}
+                        {n.kind === 'source' ? ' · ' + n.sub : ''}
+                      </span>
                       <ArrowUpRight size={15} />
                     </button>
                   ))}

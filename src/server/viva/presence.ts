@@ -16,7 +16,7 @@ export function pulse(
   if (!actor) throw new VivaError('会话已变化，请重新打开项目。', 401)
   const roster = db
     .prepare(
-      'SELECT p.version,m.uid FROM projects p JOIN members m ON m.pid=p.id WHERE p.id=? AND p.archived=0',
+      'SELECT p.version,m.uid FROM projects p JOIN members m ON m.pid=p.id WHERE p.id=? AND p.archived=0 ORDER BY m.rowid',
     )
     .all(cmd.pid)
   const me = roster.find((row) => row.uid === actor.id)

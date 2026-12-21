@@ -1,11 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useState } from 'react'
 import {
-  PanelsTopLeft,
-  Files,
-  Network,
   Mic,
-  ClipboardCheck,
-  ChartNoAxesCombined,
   Archive,
   CopyPlus,
   ChevronRight,
@@ -13,30 +8,18 @@ import {
   Users,
   SquarePen,
   ArrowRight,
-  Plus,
   Search,
   ScanSearch,
-  Waypoints,
+  Network,
   ArrowUpRight,
-  Check,
   Lightbulb,
-  TriangleAlert,
   NotebookPen,
   MessageCircleQuestion,
   SlidersHorizontal,
   ShieldCheck,
   LoaderCircle,
 } from 'lucide-react'
-import {
-  judge,
-  judges,
-  keyOf,
-  passages,
-  refOf,
-  resolved,
-  type Role,
-  type Issue,
-} from '@/defense/core'
+import { judge, judges, resolved, type Role, type Issue } from '@/defense/core'
 import {
   Avatar,
   Empty,
@@ -61,17 +44,12 @@ import { EvidenceGraph } from './graph'
 import { Tasks, TaskForm } from './team'
 import { Report } from './report'
 import { Room } from './room'
+import { Challenge, ModelNote, PreparationView } from './followup'
 import { ChangeHint } from './changes'
 import { useTeamPresence, SyncHint } from './presence'
 
-const links = [
-  ['overview', '评审台', PanelsTopLeft],
-  ['files', '项目材料', Files],
-  ['graph', '证据图谱', Network],
-  ['room', '答辩厅', Mic],
-  ['tasks', '团队整改', ClipboardCheck],
-  ['report', '复盘报告', ChartNoAxesCombined],
-] as const
+import { Journey } from './journey'
+import { AnalysisBoard } from './analysis-board'
 const origins = { model: '模型评审', rule: '本地初审', example: '案例核查', team: '成员追问' }
 const modes = { model: '模型', rule: '本地', example: '案例', fallback: '回退' }
 export function ProjectPage() {
@@ -162,29 +140,49 @@ export function ProjectPage() {
           {mine && <IconButton icon={Archive} label="归档项目" onClick={archive} />}
         </div>
       </div>
-      <nav className="tabs" aria-label="项目功能">
-        {links.map(([key, name, Icon]) => (
-          <a
-            key={key}
-            aria-current={route.tab === key ? 'page' : undefined}
-            href={'#/' + pathFor(p.id, key)}
-          >
-            <Icon size={17} />
-            {name}
-            {key === 'tasks' && p.tasks.some((t) => t.state !== 'done') && (
-              <b>{p.tasks.filter((t) => t.state !== 'done').length}</b>
-            )}
-          </a>
-        ))}
-      </nav>
+      <Workspace key={route.tab + '-' + p.revision} team={team} />
+    </div>
+  )
+}
+
+// Selection in the process rail follows the question under inspection, even when the
+// user selects it inside the 3D graph or during the analysis replay.
+type FocusProps = { active?: string; track: (id: string) => void }
+function Workspace({ team }: { team: ReturnType<typeof useTeamPresence> }) {
+  const { route, show } = useViva()
+  const p = useProject()
+  const [first] = useState(() =>
+    route.tab === 'room' ? p.issues.find((q) => !resolved(q))?.id : undefined,
+  )
+  const [cursor, point] = useState<{ base?: string; id: string }>()
+  const requested =
+    route.tab === 'overview' && route.item === 'walk'
+      ? (p.issues.find((q) => q.check && new Set(q.refs.map((r) => r.doc)).size >= 2)?.id ??
+        p.issues.find((q) => q.refs.length)?.id)
+      : route.item
+  const id = cursor && cursor.base === route.item ? cursor.id : (requested ?? first)
+  const active =
+    p.issues.find((q) => q.id === id)?.id ??
+    (route.tab === 'graph'
+      ? p.issues.find((q) => q.refs.some((r) => 'source-' + r.doc === id))?.id
+      : undefined) ??
+    p.issues[0]?.id
+  const track = (id: string) => point({ base: route.item, id })
+  return (
+    <>
+      <Journey project={p} tab={route.tab} item={active} />
       {team && team.version > p.version && <SyncHint />}
       {(route.tab === 'overview' || route.tab === 'files') && <ChangeHint />}
       {route.tab === 'overview' ? (
-        <Overview />
+        <Overview
+          active={active}
+          track={track}
+          key={p.issues[0]?.origin === 'team' ? p.issues[0].id : 'auto'}
+        />
       ) : route.tab === 'files' ? (
-        <FileDesk />
+        <FileDesk ask={(draft) => show(<Challenge draft={draft} />)} />
       ) : route.tab === 'graph' ? (
-        <EvidenceGraph />
+        <EvidenceGraph key={route.item} track={track} />
       ) : route.tab === 'room' ? (
         <Room />
       ) : route.tab === 'tasks' ? (
@@ -192,12 +190,12 @@ export function ProjectPage() {
       ) : (
         <Report />
       )}
-    </div>
+    </>
   )
 }
 
-function Overview() {
-  const { route, show, state } = useViva()
+function Overview({ active, track }: FocusProps) {
+  const { route, show } = useViva()
   const p = useProject()
   const [filter, choose] = useState<'all' | 'open' | 'done'>('all')
   const [query, find] = useState('')
@@ -208,12 +206,23 @@ function Overview() {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   )
-  const selected = items.find((q) => q.id === route.item) ?? items[0]
+  const selected = items.find((q) => q.id === active) ?? items[0]
   const done = p.issues.filter(resolved).length
   if (!p.documents.length) return <NoMaterials />
   return (
     <>
-      <section className="review-head">
+      <AnalysisBoard
+        current={selected?.id ?? active}
+        track={(id) => {
+          choose('all')
+          find('')
+          track(id)
+        }}
+        key={p.revision + '-' + (p.lastRun ?? 0) + '-' + (route.item ?? 'home')}
+        trace={() => show(<TraceDialog />)}
+        advanced={() => show(<ReviewForm />)}
+      />
+      <section className="review-head" id="question-bank">
         <div>
           <h2>
             评审问题 <span>{p.issues.length}</span>
@@ -224,18 +233,18 @@ function Overview() {
           </p>
         </div>
         <div className="row wrap">
-          <button className="link trace-open" onClick={() => show(<TraceDialog />)}>
-            <Waypoints size={16} />
-            评审过程
-          </button>
+          <a className="link" href={'#/' + pathFor(p.id, 'graph', selected?.id)}>
+            <Network size={17} />
+            查看全部连线
+          </a>
           <button className="btn" onClick={() => show(<Challenge />)}>
-            <Plus size={17} />
-            添加追问
+            <MessageCircleQuestion size={17} />
+            现场追问
           </button>
-          <button className="btn primary" onClick={() => show(<ReviewForm />)}>
-            <ScanSearch size={17} />
-            {state.live ? 'AI 深度评审' : '发起评审'}
-          </button>
+          <a className="btn primary" href={'#/' + pathFor(p.id, 'room', selected?.id)}>
+            <Mic size={17} />
+            开始评审
+          </a>
         </div>
       </section>
       <div className="review-columns">
@@ -275,6 +284,7 @@ function Overview() {
                 <a
                   key={q.id}
                   href={'#/' + pathFor(p.id, 'overview', q.id)}
+                  onClick={() => track(q.id)}
                   aria-current={q.id === selected?.id ? 'true' : undefined}
                 >
                   <div className="row">
@@ -357,7 +367,7 @@ function Detail({ q }: { q: Issue }) {
       <div className="detail-actions row wrap">
         <a className="btn primary" href={'#/' + pathFor(p.id, 'room', q.id)}>
           <Mic size={17} />
-          {last?.follow ? '继续答辩' : '进入答辩厅'}
+          {last?.follow ? '继续答辩' : '请这位评委提问'}
           <ArrowRight size={16} />
         </a>
         <button className="btn" onClick={() => show(<TaskForm issue={q.id} />)}>
@@ -377,7 +387,18 @@ function Detail({ q }: { q: Issue }) {
           <strong>首条依据已匹配</strong>　「{q.quote}」
         </div>
       )}
-      <Citations refs={q.refs} query={q.quote || q.question} />
+      {q.preparation ? (
+        <>
+          <PreparationView value={q.preparation} />
+          {q.preparation.anchor &&
+            !q.preparation.points.some(
+              (x) =>
+                x.ref.doc === q.preparation?.anchor?.doc && x.ref.n === q.preparation?.anchor?.n,
+            ) && <Citations refs={[q.preparation.anchor]} compact />}
+        </>
+      ) : (
+        <Citations refs={q.refs} query={q.quote || q.question} />
+      )}
       {q.check && <Calculation check={q.check} />}
       <details className="more">
         <summary>查看答题提示</summary>
@@ -457,11 +478,11 @@ function TraceDialog() {
 
 function ReviewForm() {
   const { state, run, show, busy } = useViva()
-  const [live, select] = useState(state.live)
+  const [live, select] = useState(false)
   const [access, set] = useState('')
   return (
     <Modal
-      title="发起新一轮评审"
+      title="设置评审并进入答辩厅"
       width={535}
       desc="本版已回答的问题和成员追问会保留，未回答的自动问题将重新生成。"
     >
@@ -472,7 +493,14 @@ function ReviewForm() {
           const focus = String(new FormData(e.currentTarget).get('focus'))
           const result = await run({ op: 'review', focus, live, access: live ? access : undefined })
           if (result?.project) {
-            show(<TraceDialog />)
+            show(null)
+            go(
+              pathFor(
+                result.project.id,
+                'room',
+                result.project.issues.find((q) => q.origin === 'model' && !resolved(q))?.id,
+              ),
+            )
           }
         }}
       >
@@ -502,109 +530,12 @@ function ReviewForm() {
         {live && <ModelNote access={access} set={set} />}
         <button className="btn primary" disabled={busy}>
           {busy ? <LoaderCircle size={17} className="spin" /> : <ScanSearch size={18} />}
-          {live ? '同意并启动 AI 评审' : '开始本地评审'}
+          {live ? '同意并进入 AI 答辩' : '开始评审'}
         </button>
       </form>
     </Modal>
   )
 }
-export function ModelNote({
-  access,
-  set,
-  children,
-}: {
-  access: string
-  set: (v: string) => void
-  children?: ReactNode
-}) {
-  const { state } = useViva()
-  return (
-    <div className="stack tight">
-      <div className="callout amber row start">
-        <TriangleAlert size={17} />
-        <p>
-          将向本站配置的模型服务发送项目名称、相关材料片段和本次输入，可能产生调用费用。请确认已获授权并移除敏感内容。
-          {children}
-        </p>
-      </div>
-      {state.gated && (
-        <Field label="模型访问码">
-          <input
-            type="password"
-            required
-            value={access}
-            autoComplete="off"
-            maxLength={128}
-            placeholder="由站点维护者提供"
-            onChange={(e) => set(e.target.value)}
-          />
-        </Field>
-      )}
-    </div>
-  )
-}
-export function Challenge({ initial = 'data' }: { initial?: Role }) {
-  const { show, run, busy } = useViva()
-  const p = useProject()
-  const refs = passages(p.documents)
-  const [role, pick] = useState<Role>(initial)
-  const [key, select] = useState(keyOf(refs[0]!))
-  const chosen = refs.find((x) => keyOf(x) === key) ?? refs[0]!
-  return (
-    <Modal title="添加成员追问" width={570}>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const result = await run({
-            op: 'challenge',
-            question: String(new FormData(e.currentTarget).get('question')),
-            role,
-            ref: refOf(chosen),
-          })
-          if (result?.project) {
-            show(null)
-            go(pathFor(p.id, 'overview', result.project.issues[0]!.id))
-          }
-        }}
-      >
-        <Field label="由谁来问？">
-          <select value={role} onChange={(e) => pick(e.target.value as Role)}>
-            {judges.map((j) => (
-              <option value={j.id} key={j.id}>
-                {j.name} · {j.title} · {j.field}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="对应原文">
-          <select value={key} onChange={(e) => select(e.target.value)}>
-            {refs.map((x) => (
-              <option value={keyOf(x)} key={keyOf(x)}>
-                {x.file} · {x.label}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <div className="callout gray preview-text">{chosen.text}</div>
-        <Field label="追问内容">
-          <textarea
-            name="question"
-            rows={4}
-            required
-            maxLength={400}
-            placeholder="明确指出你希望团队解释的地方…"
-          />
-        </Field>
-        <button className="btn primary" disabled={busy}>
-          <Check size={18} />
-          加入问题清单
-        </button>
-      </form>
-    </Modal>
-  )
-}
-
 export function SourceLink({ id }: { id: string }) {
   const p = useProject()
   return p.issues.some((q) => q.id === id) ? (

@@ -456,17 +456,17 @@ input[type='checkbox'] {
   font-weight: 620;
 }
 .face {
-  display: inline-block;
-  background-image: url('/viva/panel.png');
-  background-size: 620% auto;
-  background-position: 50% 30%;
-  border: 1px solid #33564710;
+  display: inline-grid;
+  overflow: hidden;
+  background: #f9dcc0;
+  border: 1px solid #15362d10;
+  vertical-align: middle;
 }
 .face.tech {
-  background-position: 20.5% 29%;
+  background: #d1e3f1;
 }
-.face.product {
-  background-position: 81.5% 29%;
+.face.data {
+  background: #bbe8d9;
 }
 .avatar-pile {
   display: flex;

@@ -32,11 +32,23 @@ import {
 import { initial, request, routeOf } from './client'
 import { Login, Help, Profile } from './account'
 import { Home, Projects } from './home'
-import { Community, Growth } from './community'
-import { ProjectPage } from './project'
+import dynamic from 'next/dynamic'
+const opening = () => (
+  <div className="working">
+    <LoaderCircle className="spin" size={22} />
+    正在打开…
+  </div>
+)
+const Community = dynamic(() => import('./community').then((mod) => mod.Community), {
+  loading: opening,
+})
+const Growth = dynamic(() => import('./community').then((mod) => mod.Growth), { loading: opening })
+const ProjectPage = dynamic(() => import('./project').then((mod) => mod.ProjectPage), {
+  loading: opening,
+})
 
 const mainLinks = [
-  ['home', '工作台', LayoutGrid],
+  ['home', '首页', LayoutGrid],
   ['projects', '项目空间', Folders],
   ['community', '案例广场', LibraryBig],
   ['growth', '成长记录', ChartNoAxesCombined],
@@ -88,8 +100,24 @@ function Header() {
   )
 }
 function subscribe(onChange: () => void) {
-  const handler = () => {
+  const handler = (e: HashChangeEvent) => {
+    const before = routeOf(new URL(e.oldURL).hash),
+      after = routeOf(new URL(e.newURL).hash)
     onChange()
+    if (
+      before.pid &&
+      before.pid === after.pid &&
+      before.tab === 'overview' &&
+      after.tab === 'overview' &&
+      after.item &&
+      after.item !== 'walk'
+    ) {
+      if (window.matchMedia('(max-width:880px)').matches)
+        requestAnimationFrame(() =>
+          document.querySelector('.review-columns .detail')?.scrollIntoView({ block: 'start' }),
+        )
+      return
+    }
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   window.addEventListener('hashchange', handler)
@@ -166,7 +194,17 @@ export function Studio() {
       const live = 'live' in cmd && cmd.live
       setStages(
         live
-          ? [{ stage: cmd.op === 'review' ? '启动评审' : '核对答复', info: '与模型服务建立连接' }]
+          ? [
+              {
+                stage:
+                  cmd.op === 'review'
+                    ? '启动评审'
+                    : cmd.op === 'challenge'
+                      ? '准备现场追问'
+                      : '核对答复',
+                info: '与模型服务建立连接',
+              },
+            ]
           : [],
       )
       const watchdog = setTimeout(() => ctrl.abort('timeout'), live ? 165000 : 25000)

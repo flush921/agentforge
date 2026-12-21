@@ -5,6 +5,8 @@ import {
   EyeOff,
   LogOut,
   Files,
+  ScanLine,
+  Network,
   Mic,
   Users,
   ChartNoAxesCombined,
@@ -201,10 +203,16 @@ export function Help() {
         <div className="help-grid">
           {(
             [
-              [Files, '准备材料', '上传文档、数据或带字幕的视频，也可以粘贴几段文字。'],
-              [Mic, '现场答辩', '先看追问，点引用回到原文，再用文字或语音回答。'],
-              [Users, '交给队友', '把没说清的地方建成任务，邀请同伴补证、互相复核。'],
-              [ChartNoAxesCombined, '带走复盘', '查看回答、引文与修订前后差异，导出训练报告。'],
+              [Files, '项目材料', '上传文档、数据和带字幕的视频。暂停视频还可以识别画面里的文字。'],
+              [
+                ScanLine,
+                '多模态分析',
+                '回放分析过程，看系统从哪几段原文找出问题，哪些数字能复算。',
+              ],
+              [Network, '证据图谱', '点开知识点，看它连到哪些材料和问题。也可以切换到平面视图。'],
+              [Mic, '答辩厅', '点击评委换题，打开投影核对原文。可以打字，或使用语音输入。'],
+              [Users, '团队整改', '把没说清的地方转成任务，邀请同伴补证、互相复核。'],
+              [ChartNoAxesCombined, '复盘报告', '查看回答、引文与修订前后的差异，导出训练报告。'],
             ] as const
           ).map(([Icon, title, text], i) => (
             <div key={title}>

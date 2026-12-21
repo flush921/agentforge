@@ -1,16 +1,14 @@
-import Image from 'next/image'
+import { CaseArt } from './case-art'
+import { Foyer } from './foyer'
 import { useState } from 'react'
 import {
   Plus,
-  Play,
   ChevronRight,
   ArrowUpRight,
-  AudioLines,
   Users,
   FolderOpen,
   Files,
   Clock3,
-  MoveRight,
   Search,
   UserPlus,
   Bookmark,
@@ -19,111 +17,10 @@ import {
   ArchiveRestore,
   ChevronDown,
 } from 'lucide-react'
-import { examples, judges, type Example, type Summary } from '@/defense/core'
-import {
-  useViva,
-  To,
-  Modal,
-  Face,
-  Empty,
-  Avatar,
-  fmt,
-  Segments,
-  IconButton,
-  Confirm,
-  go,
-} from './shared'
+import { examples, type Example, type Summary } from '@/defense/core'
+import { useViva, To, Empty, Avatar, fmt, Segments, IconButton, Confirm, go } from './shared'
 import { useActions } from './import'
 import { pathFor } from './client'
-function MeetPanel({ id }: { id: number }) {
-  const { busy, run, show } = useViva()
-  const judge = judges[id]!
-  return (
-    <Modal title="认识模拟评委" width={410}>
-      <div className="judge-card">
-        <Face id={judge.id} size={100} />
-        <h2>{judge.name}</h2>
-        <span className="chip">
-          {judge.title} · {judge.field}
-        </span>
-        <p>{judge.bio}</p>
-        <button
-          className="btn primary"
-          disabled={busy}
-          onClick={async () => {
-            const s = await run({ op: 'example', sample: 'forge' })
-            if (s?.project) {
-              show(null)
-              window.location.hash =
-                '/' +
-                pathFor(s.project.id, 'room', s.project.issues.find((q) => q.role === judge.id)?.id)
-            }
-          }}
-        >
-          练习这位评委的追问
-          <MoveRight size={17} />
-        </button>
-      </div>
-    </Modal>
-  )
-}
-function Hero() {
-  const { show, busy } = useViva()
-  const { create, tryCase } = useActions()
-  return (
-    <section className="hero">
-      <div className="hero-art">
-        <Image
-          src="/viva/panel.png"
-          sizes="(max-width:760px) 100vw,(max-width:1320px) 65vw, 785px"
-          alt="三位模拟评委在答辩厅等你"
-          fill
-          preload
-        />
-        {judges.map((j, i) => (
-          <button
-            type="button"
-            key={j.id}
-            aria-label={'认识' + j.title + j.name}
-            onClick={() => show(<MeetPanel id={i} />)}
-          >
-            <span>
-              {j.name} · {j.title}
-            </span>
-          </button>
-        ))}
-      </div>
-      <div className="hero-copy">
-        <div className="kicker">
-          <AudioLines size={17} strokeWidth={2.5} />
-          AI 项目预答辩
-        </div>
-        <h1>
-          让你的项目
-          <br />
-          <em>
-            经得起追问
-            <svg viewBox="0 0 244 16" preserveAspectRatio="none" aria-hidden="true">
-              <path fill="#8fdabb" d="M2 12Q95-6 223 6Q246 8 242 12T220 13Q118 7 5 16Q-2 16 2 12" />
-            </svg>
-          </em>
-          。
-        </h1>
-        <p>上传项目材料，和三位 AI 评委来一场模拟答辩。</p>
-        <div className="row hero-actions">
-          <button className="btn primary" onClick={create}>
-            <Plus size={20} />
-            新建项目
-          </button>
-          <button className="btn" disabled={busy} onClick={() => tryCase('forge', 'room')}>
-            <Play size={16} fill="currentColor" />
-            体验模拟答辩
-          </button>
-        </div>
-      </div>
-    </section>
-  )
-}
 export function CaseCards({ ids, allowStar = false }: { ids?: Example[]; allowStar?: boolean }) {
   const { state, busy, run } = useViva()
   const { tryCase } = useActions()
@@ -139,15 +36,10 @@ export function CaseCards({ ids, allowStar = false }: { ids?: Example[]; allowSt
                 className="case-main"
                 disabled={busy}
                 onClick={() => tryCase(item.id)}
-                title={'打开' + item.title + '评审台'}
+                title={'打开' + item.title + '多模态分析'}
               >
                 <div className="cover">
-                  <Image
-                    src={'/viva/' + item.id + '.png'}
-                    alt=""
-                    fill
-                    sizes="(max-width:720px) 100vw,(max-width:1250px) 33vw,400px"
-                  />
+                  <CaseArt id={item.id} />
                   <span className="cover-tag">{item.tag}</span>
                 </div>
                 <div className="case-info">
@@ -189,11 +81,7 @@ function ProjectCard({ p }: { p: Summary }) {
     <a className="project-card card" href={'#/' + pathFor(p.id)}>
       <div className="row">
         <span className={'project-art ' + (p.sample || '')}>
-          {p.sample ? (
-            <Image width={48} height={48} src={'/viva/' + p.sample + '.png'} alt="" />
-          ) : (
-            <FolderOpen size={22} />
-          )}
+          {p.sample ? <CaseArt id={p.sample} /> : <FolderOpen size={22} />}
         </span>
         <div className="flex1">
           <h3 className="clip">{p.title}</h3>
@@ -233,7 +121,7 @@ export function Home() {
   const { state } = useViva()
   return (
     <div className="home">
-      <Hero />
+      <Foyer />
       {state.projects.length > 0 && (
         <section>
           <div className="section-head">
@@ -249,7 +137,7 @@ export function Home() {
       )}
       <section>
         <div className="section-head">
-          <h2>精选答辩案例</h2>
+          <h2>选择练习案例</h2>
           <To path="community">案例广场</To>
         </div>
         <CaseCards />

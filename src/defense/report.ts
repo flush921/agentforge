@@ -35,6 +35,24 @@ export function reportMarkdown(p: SessionProject) {
       '建议　' + md(q.advice),
     )
     if (q.check) out.push('复算　' + md(toolSummary(q.check)))
+    if (q.preparation) {
+      const prep = q.preparation
+      out.push(prep.mode === 'model' ? '**AI 提纲 · 请人工复核**' : '**候选原文 · 本地检索**')
+      for (const x of prep.points) {
+        const d = p.documents.find((d) => d.id === x.ref.doc)
+        const part = d?.parts[x.ref.n]
+        if (d && part)
+          out.push(
+            '- ' +
+              (x.text ? md(x.text) + '　' : '') +
+              '「' +
+              md(x.quote) +
+              '」　' +
+              md(d.name + ' · ' + part.label),
+          )
+      }
+      out.push('待确认　' + md(prep.gap))
+    }
     q.refs.forEach((r) => {
       const doc = p.documents.find((d) => d.id === r.doc),
         part = doc?.parts[r.n]

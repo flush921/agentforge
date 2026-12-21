@@ -4,6 +4,9 @@ import {
   newId,
   locate,
   keyOf,
+  passages,
+  resolved,
+  type Issue,
   maxProject,
   MAX_DOCS,
   lastQuestion,
@@ -15,12 +18,13 @@ import {
   type Snapshot,
   type Material,
 } from '@/defense/core'
+import { buildPanel, syncLocalSeats } from '@/defense/panel'
 import { exampleProject } from '@/defense/examples'
 import { recordChange } from '@/defense/changes'
 import { scrub } from '@/defense/document'
 import { leavePresence } from './presence'
-import { excerpt, unique } from '@/defense/retrieve'
-import { review, judgeAnswer } from './agents'
+import { excerpt, unique, indexOfEvidence } from '@/defense/retrieve'
+import { review, judgeAnswer, prepare } from './agents'
 import {
   identify,
   guest,
@@ -74,11 +78,23 @@ function record(p: Project, a: Actor, event: string, detail: string) {
 }
 async function run(p: Project, focus: string, runtime: Runtime) {
   if (!p.documents.length) throw new VivaError('请先添加可阅读的材料。')
-  const { issues, trace } = await review(p, focus, {
+  const { issues: primary, trace } = await review(p, focus, {
     client: runtime.client,
     signal: runtime.signal,
     emit: runtime.emit ?? (() => {}),
   })
+  const issues = buildPanel(p, primary)
+  const extra = issues.length - primary.length
+  if (extra > 0)
+    trace.push({
+      stage: '分席提问',
+      mode: p.sample === 'forge' ? 'example' : 'rule',
+      info: '基于材料补充 ' + extra + ' 道场景题，三位评委轮流提问。',
+      refs: unique(issues.filter((q) => q.id.startsWith('panel-')).flatMap((q) => q.refs)).slice(
+        0,
+        5,
+      ),
+    })
   // Preserve links from tasks, in-progress drafts and submitted answers within this revision.
   const prior = p.issues.filter((q) => q.revision === p.revision)
   const keep = prior.filter(
@@ -89,14 +105,41 @@ async function run(p: Project, focus: string, runtime: Runtime) {
   const seen = new Set(keep.map(signature))
   const added = issues.flatMap((q) => {
     const hash = signature(q)
-    if (seen.has(hash)) return []
+    if (seen.has(hash) || keep.some((x) => x.id === q.id)) return []
     seen.add(hash)
     const old = prior.find((x) => signature(x) === hash)
     return [old ? { ...q, id: old.id } : q]
   })
   p.issues = [...keep, ...added].slice(0, 60)
   p.trace = trace
+  syncLocalSeats(p)
   p.lastRun = Date.now()
+}
+function teamQuestion(
+  p: Project,
+  role: Issue['role'],
+  question: string,
+  result: Awaited<ReturnType<typeof prepare>>,
+): Issue {
+  const { refs, preparation } = result
+  return {
+    id: newId(),
+    title: question.slice(0, 26),
+    role,
+    origin: 'team',
+    question,
+    why: refs.length
+      ? '来自项目成员的现场追问。请先判断材料能支持到哪一步。'
+      : '这道题还没有找到相关依据。可以安排队友补充材料。',
+    advice: refs.length
+      ? '请引用材料、解释依据和适用范围。'
+      : '先说明目前无法证实的部分，再提出验证方法。',
+    preparation,
+    risk: refs.length ? 'normal' : 'high',
+    status: 'open',
+    revision: p.revision,
+    refs,
+  }
 }
 async function reindex(
   p: Project,
@@ -112,7 +155,44 @@ async function reindex(
   p.issues = []
   p.lastRun = undefined
   p.trace = []
-  if (p.documents.length) await run(p, '', { ...runtime, client: undefined })
+  if (p.documents.length) {
+    await run(p, '', { ...runtime, client: undefined })
+    // Carry the team's question forward, never a previous answer or a stale quotation.
+    // Rebuild every reference locally, with a shared index and no model request.
+    const pending = previous.issues.filter((q) => q.origin === 'team' && !resolved(q))
+    if (pending.length) {
+      const search = indexOfEvidence(passages(p.documents))
+      const refreshed: Issue[] = []
+      for (const older of pending.slice(0, 60 - p.issues.length)) {
+        runtime.signal.throwIfAborted()
+        const ref = older.preparation?.anchor
+        const next = await prepare(
+          p,
+          older.role,
+          older.question,
+          ref ? locate(p.documents, ref) : undefined,
+          {
+            signal: runtime.signal,
+            emit: () => {},
+          },
+          search,
+        )
+        refreshed.push(teamQuestion(p, older.role, older.question, next))
+      }
+      p.issues.push(...refreshed)
+      const cited = refreshed.filter((q) => q.refs.length).length
+      p.trace.push({
+        stage: '现场追问重新取证',
+        mode: 'rule',
+        info:
+          `重新查找 ${refreshed.length} 道追问，${cited} 道找到候选原文，${refreshed.length - cited} 道待补证。` +
+          (pending.length > refreshed.length
+            ? `本版已达 60 题上限，另有 ${pending.length - refreshed.length} 道未带入。`
+            : ''),
+        refs: unique(refreshed.flatMap((q) => q.refs)).slice(0, 6),
+      })
+    }
+  }
   recordChange(previous, p, by, at)
 }
 type Mutation = Extract<Command, { version: number }>
@@ -181,24 +261,23 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
         `${p.issues.length} 条问题 · ${p.trace.filter((t) => t.mode === 'model' && t.stage !== '主评委规划').length} 位模型评委通过引用校验`,
       )
       break
-    case 'challenge':
-      if (!locate(p.documents, cmd.ref)) throw new VivaError('请选择有效的材料片段。')
+    case 'challenge': {
+      if (!p.documents.length) throw new VivaError('请先添加可阅读的材料。')
+      const anchor = cmd.ref && locate(p.documents, cmd.ref)
+      if (cmd.ref && !anchor) throw new VivaError('请选择有效的材料片段。')
       if (p.issues.length >= 60) throw new VivaError('本版最多保留 60 个问题。')
-      p.issues.unshift({
-        id: newId(),
-        title: cmd.question.slice(0, 26),
-        role: cmd.role,
-        origin: 'team',
-        question: cmd.question,
-        why: '来自项目成员的追问。',
-        advice: '请引用材料、解释依据和适用范围。',
-        risk: 'normal',
-        status: 'open',
-        revision: p.revision,
-        refs: [cmd.ref],
+      const question = scrub(cmd.question)
+      const { refs, preparation } = await prepare(p, cmd.role, question, anchor, {
+        client: cmd.live ? runtime.client : undefined,
+        signal: runtime.signal,
+        emit: runtime.emit ?? (() => {}),
       })
-      record(p, a, '新增追问', cmd.question)
+      if (preparation.mode === 'fallback') notice = preparation.reason + '，已列出原文。'
+      if (!refs.length) notice = '未找到匹配的原文，已记为待补证问题。'
+      p.issues.unshift(teamQuestion(p, cmd.role, question, { refs, preparation }))
+      record(p, a, '新增追问', question)
       break
+    }
     case 'answer': {
       if (p.answers.length >= 250)
         throw new VivaError('本项目已记录 250 轮回答，请导出记录再新建项目。')

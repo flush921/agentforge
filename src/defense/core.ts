@@ -5,9 +5,9 @@ export const judges = [
     id: 'tech',
     name: '周衡',
     title: '技术评委',
-    field: '工程实现与可复现性',
+    field: '架构与代码实现',
     tone: 'blue',
-    bio: '关注实现、对照实验和测试条件，要求你解释每一个技术选择。',
+    bio: '把一次真实输入拆开，追问路由、调度、异常处理和代码实现。',
   },
   {
     id: 'data',
@@ -112,6 +112,13 @@ export type RatioCheck = Counter & {
 export type Check = { kind: 'accuracy' } | { kind: 'cost' } | RatioCheck
 export type Status = 'open' | 'refine' | 'justified' | 'revised'
 export const verdicts = { open: '待回应', refine: '待补证', justified: '已澄清', revised: '已修订' }
+export type Preparation = {
+  mode: 'rule' | 'model' | 'fallback'
+  points: { text: string; quote: string; ref: LinkRef }[]
+  gap: string
+  anchor?: LinkRef
+  reason?: string
+}
 export type Issue = {
   id: string
   role: Role
@@ -121,6 +128,8 @@ export type Issue = {
   advice: string
   refs: LinkRef[]
   check?: Check
+  preparation?: Preparation
+  probes?: string[]
   quote?: string
   origin: 'model' | 'rule' | 'example' | 'team'
   risk: 'high' | 'normal'
@@ -312,7 +321,9 @@ export const commandSchema = z.discriminatedUnion('op', [
     ...mut,
     question: text.max(400),
     role: roleSchema,
-    ref: linkSchema,
+    ref: linkSchema.optional(),
+    live: access.live.optional(),
+    access: access.access,
   }),
   z.object({
     op: z.literal('answer'),

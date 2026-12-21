@@ -7,6 +7,9 @@ import {
   FileSearch,
   Info,
   Plus,
+  Play,
+  Waypoints,
+  ScanLine,
   Search,
   Trash2,
   Replace,
@@ -18,16 +21,7 @@ import {
   Paperclip,
   Files,
 } from 'lucide-react'
-import {
-  keyOf,
-  locate,
-  passages,
-  sourceKinds,
-  type Material,
-  type LinkRef,
-  type Part,
-  refOf,
-} from '@/defense/core'
+import { keyOf, locate, passages, type Material, type LinkRef, refOf } from '@/defense/core'
 import { indexOfEvidence, excerpt } from '@/defense/retrieve'
 import { forgetLocal, original, pdfBytes } from '@/defense/importer'
 import {
@@ -43,7 +37,99 @@ import {
   fmt,
 } from './shared'
 import { Importer } from './import'
-function PdfPage({ source, page }: { source: Material; page: number }) {
+import { FrameCheck } from './frame-check'
+import { methodFor } from './source-summary'
+import { pathFor } from './client'
+export function Sheet({ doc, n }: { doc: Material; n: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const {
+    state: { actor },
+  } = useViva()
+  const [ready, done] = useState(false)
+  const part = doc.parts[n]!
+  useEffect(() => {
+    if (!['video', 'image'].includes(doc.kind)) return
+    const output = canvas.current
+    if (!output) return
+    let active = true,
+      url: string | undefined,
+      movie: HTMLVideoElement | undefined
+    function draw(image: CanvasImageSource, w: number, h: number) {
+      if (!active || !output || !w || !h) return
+      const scale = Math.min(420 / w, 330 / h)
+      output.width = Math.max(1, Math.round(w * scale))
+      output.height = Math.max(1, Math.round(h * scale))
+      const ctx = output.getContext('2d')
+      if (ctx) {
+        ctx.drawImage(image, 0, 0, output.width, output.height)
+        done(true)
+      }
+    }
+    original(doc, actor.id)
+      .then(async (uri) => {
+        if (!uri) return
+        if (!active) {
+          if (uri.startsWith('blob:')) URL.revokeObjectURL(uri)
+          return
+        }
+        url = uri
+        if (doc.kind === 'video') {
+          const video = document.createElement('video')
+          movie = video
+          video.muted = true
+          video.playsInline = true
+          video.preload = 'metadata'
+          video.onloadedmetadata = () => {
+            const t = (part.at ?? 0) + 0.08
+            if (t < video.duration) video.currentTime = t
+          }
+          video.onseeked = () => {
+            if (active && video.readyState >= 2) draw(video, video.videoWidth, video.videoHeight)
+          }
+          video.src = uri
+        } else {
+          const image = new window.Image()
+          image.src = uri
+          await image.decode()
+          draw(image, image.naturalWidth, image.naturalHeight)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      active = false
+      if (movie) {
+        movie.onloadedmetadata = null
+        movie.onseeked = null
+        movie.removeAttribute('src')
+        movie.load()
+      }
+      if (url?.startsWith('blob:')) URL.revokeObjectURL(url)
+    }
+  }, [actor.id, doc, part])
+  if (doc.kind === 'pdf' && (doc.localKey || doc.asset === 'page'))
+    return <PdfPage source={doc} page={doc.asset === 'page' ? 1 : (part.page ?? 1)} mini />
+  return (
+    <span className={'lab-thumb is-' + doc.kind}>
+      {!ready && <DocIcon kind={doc.kind} />}
+      {(doc.kind === 'video' || doc.kind === 'image') && <canvas hidden={!ready} ref={canvas} />}
+      {ready && doc.kind === 'video' && (
+        <i>
+          <Play size={9} fill="currentColor" />
+        </i>
+      )}
+    </span>
+  )
+}
+
+export function PdfPage({
+  source,
+  page,
+  mini = false,
+}: {
+  source: Material
+  page: number
+  mini?: boolean
+}) {
   const {
     state: { actor },
   } = useViva()
@@ -76,7 +162,11 @@ function PdfPage({ source, page }: { source: Material; page: number }) {
       const p = await doc.getPage(page)
       if (cancelled) return
       const v = p.getViewport({ scale: 1 })
-      const viewport = p.getViewport({ scale: Math.min(1600 / v.width, 2400 / v.height) })
+      const viewport = p.getViewport({
+        scale: mini
+          ? Math.min(380 / v.width, 540 / v.height)
+          : Math.min(1600 / v.width, 2400 / v.height),
+      })
       const el = canvas.current!
       el.height = Math.ceil(viewport.height)
       el.width = Math.ceil(viewport.width)
@@ -90,7 +180,14 @@ function PdfPage({ source, page }: { source: Material; page: number }) {
       cancelled = true
       release?.()
     }
-  }, [source, actor.id, page])
+  }, [source, actor.id, page, mini])
+  if (mini)
+    return (
+      <span className="lab-thumb is-pdf">
+        {state !== 'ready' && <DocIcon kind="pdf" />}
+        <canvas hidden={state !== 'ready'} ref={canvas} />
+      </span>
+    )
   return (
     <div className="pdf-shell">
       <div className="reader-tools row">
@@ -125,7 +222,8 @@ function cue(v: number) {
   const ms = Math.max(0, Math.floor(v * 1000))
   return new Date(ms).toISOString().slice(11, 23)
 }
-function Movie({ url, parts, n }: { url: string; parts: Part[]; n: number }) {
+function Movie({ url, doc, n }: { url: string; doc: Material; n: number }) {
+  const parts = doc.parts
   const movie = useRef<HTMLVideoElement>(null)
   const [captions, setCaptions] = useState<string>()
   const at = parts[n]?.at ?? 0
@@ -161,19 +259,22 @@ function Movie({ url, parts, n }: { url: string; parts: Part[]; n: number }) {
     }
   }, [at])
   return (
-    <video
-      className="clip-view"
-      src={url}
-      ref={movie}
-      controls
-      preload="metadata"
-      playsInline
-      onLoadedMetadata={(e) => {
-        e.currentTarget.currentTime = at
-      }}
-    >
-      {captions && <track kind="captions" src={captions} label="中文" srcLang="zh" default />}
-    </video>
+    <>
+      <video
+        className="clip-view"
+        src={url}
+        ref={movie}
+        controls
+        preload="metadata"
+        playsInline
+        onLoadedMetadata={(e) => {
+          e.currentTarget.currentTime = at
+        }}
+      >
+        {captions && <track kind="captions" src={captions} label="中文" srcLang="zh" default />}
+      </video>
+      <FrameCheck movie={movie} doc={doc} />
+    </>
   )
 }
 function Reader({
@@ -246,7 +347,7 @@ function Reader({
         <div className={'read-columns ' + (rich ? 'two' : '')}>
           {rich && (
             <div className="reader-screen">
-              {doc.kind === 'video' && <Movie url={url} parts={doc.parts} n={n} />}
+              {doc.kind === 'video' && <Movie url={url} doc={doc} n={n} />}
               {doc.kind === 'pdf' && (
                 <PdfPage
                   key={part.page ?? 1}
@@ -482,7 +583,7 @@ export function NoMaterials() {
     </Empty>
   )
 }
-export function FileDesk() {
+export function FileDesk({ ask }: { ask: (draft: string) => void }) {
   const p = useProject()
   const { state, run, show, notify } = useViva()
   const [query, find] = useState('')
@@ -530,6 +631,40 @@ export function FileDesk() {
           <AddMaterial />
         </div>
       </div>
+      {p.issues.length > 0 && (
+        <div className="file-flow">
+          <div>
+            <ScanLine size={20} />
+            <span>
+              <strong>{new Set(p.documents.map((d) => d.kind)).size} 类材料</strong>已提取{' '}
+              {num(count)} 个片段
+            </span>
+          </div>
+          <i />
+          <div>
+            <Waypoints size={20} />
+            <span>
+              <strong>{p.issues.length} 道评审问题</strong>涉及{' '}
+              {new Set(p.issues.flatMap((q) => q.refs.map((r) => keyOf(r)))).size} 处原文
+            </span>
+          </div>
+          <a href={'#/' + pathFor(p.id, 'overview', 'walk')}>
+            <Play size={13} fill="currentColor" />
+            回放分析过程
+            <ArrowUpRight size={15} />
+          </a>
+        </div>
+      )}
+      {query.trim() && (
+        <div className="search-action row apart wrap">
+          <small>
+            {hits.length === 50 ? '显示前 50 处' : '匹配 ' + hits.length + ' 处'} · 当前材料
+          </small>
+          <button className="link" type="button" onClick={() => ask(query)}>
+            转为现场追问 <ArrowUpRight size={15} />
+          </button>
+        </div>
+      )}
       {query.trim() ? (
         hits.length ? (
           <Citations refs={hits} query={query} />
@@ -542,35 +677,49 @@ export function FileDesk() {
         )
       ) : (
         <div className="files">
-          {p.documents.map((d) => (
-            <div key={d.id}>
-              <button className="row flex1" onClick={() => open({ doc: d.id, n: 0 })}>
-                <DocIcon kind={d.kind} />
-                <span className="flex1">
-                  <strong>{d.name}</strong>
-                  <small>
-                    {sourceKinds[d.kind]} · {num(d.parts.length)} 个片段 · {fmt(d.added)}
-                  </small>
-                </span>
-              </button>
-              <div className="file-controls row">
-                <button className="btn small" onClick={() => open({ doc: d.id, n: 0 })}>
-                  查看原文
+          {p.documents.map((d) => {
+            const related = p.issues.filter((q) => q.refs.some((r) => r.doc === d.id))
+            return (
+              <div key={d.id}>
+                <button className="row flex1" onClick={() => open({ doc: d.id, n: 0 })}>
+                  <Sheet doc={d} n={0} />
+                  <span className="flex1">
+                    <strong>{d.name}</strong>
+                    <small>
+                      {methodFor(d)} · {num(d.parts.length)} 个片段 · {fmt(d.added)}
+                    </small>
+                  </span>
                 </button>
-                <IconButton
-                  icon={Replace}
-                  label={'替换 ' + d.name}
-                  onClick={() => show(<Importer mode="add" replace={d} />)}
-                />
-                <IconButton icon={Trash2} label={'移除 ' + d.name} onClick={() => remove(d)} />
+                <div className="file-controls row">
+                  {related.length > 0 && (
+                    <a
+                      className="file-related"
+                      href={'#/' + pathFor(p.id, 'graph', 'source-' + d.id)}
+                      title={'查看引用「' + d.name + '」的所有问题'}
+                    >
+                      <Waypoints size={15} />
+                      {related.length} 道关联题
+                      <ArrowUpRight size={13} />
+                    </a>
+                  )}
+                  <button className="btn small" onClick={() => open({ doc: d.id, n: 0 })}>
+                    查看原文
+                  </button>
+                  <IconButton
+                    icon={Replace}
+                    label={'替换 ' + d.name}
+                    onClick={() => show(<Importer mode="add" replace={d} />)}
+                  />
+                  <IconButton icon={Trash2} label={'移除 ' + d.name} onClick={() => remove(d)} />
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
       <p className="callout gray row">
         <Info size={17} />
-        新材料会触发本地初审。上个版本的回答仍可在复盘报告中查看。
+        补充材料后会重新查找未解决的现场追问所需的证据。上个版本的回答保留在复盘报告中。
       </p>
     </section>
   )

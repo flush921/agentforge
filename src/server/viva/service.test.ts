@@ -183,6 +183,102 @@ describe('问辩 · 项目与会话', () => {
     expect(a.s.posts.some((p) => p.id === post)).toBe(false)
   })
 })
+
+describe('现场追问与逐条引文', () => {
+  const correct = {
+    points: [{ text: '演示片段报告准确率为 86.7%。', quote: '复杂度路由准确率 86.7%', cite: 0 }],
+    gap: '还需逐轮记录验证判分规则。',
+  }
+  const testRuntime = (val: unknown): Runtime => ({
+    ...rt,
+    live: true,
+    client: {
+      ...stub(true),
+      generateJson: async (request) => {
+        const input = JSON.parse(request.messages[0]!.content)
+        expect(input.evidence).toHaveLength(1)
+        expect(input.evidence[0].location).toContain('06:52')
+        if (val instanceof Error) throw val
+        return {
+          text: typeof val === 'string' ? val : JSON.stringify(val),
+          usage: { inputTokens: 4, outputTokens: 4 },
+        }
+      },
+    },
+  })
+  it('按时间定位，支持提纲与原页关联，重新评审后保留，换版后清除', async () => {
+    const a = await setup()
+    await a.run({ op: 'example', sample: 'forge' })
+    await a.run(
+      { op: 'challenge', ...a.fields, question: '06:54', role: 'data', live: true },
+      testRuntime(correct),
+    )
+    const q = a.p.issues[0]!
+    expect(q.preparation).toMatchObject({
+      mode: 'model',
+      gap: correct.gap,
+      points: [{ text: correct.points[0]!.text, ref: { doc: 'speech', n: 0 } }],
+    })
+    expect(q.refs).toEqual([{ doc: 'speech', n: 0 }])
+    expect(reportMarkdown(a.p)).toContain('演示片段报告准确率')
+    await a.run({ op: 'review', ...a.fields, live: false })
+    expect(a.p.issues.find((x) => x.id === q.id)?.preparation).toEqual(q.preparation)
+    await a.run({ op: 'remove', doc: 'speech', ...a.fields })
+    expect(a.p.issues.some((x) => x.id === q.id)).toBe(false)
+  })
+  it.each([
+    { name: '无效索引', value: { ...correct, points: [{ ...correct.points[0], cite: 4 }] } },
+    {
+      name: '拼接引文',
+      value: { ...correct, points: [{ ...correct.points[0], quote: '复杂度 86.7%' }] },
+    },
+    {
+      name: '捏造百分比',
+      value: { ...correct, points: [{ ...correct.points[0], text: '覆盖 99.9% 的输入。' }] },
+    },
+    {
+      name: '擅自新增次数',
+      value: { ...correct, points: [{ ...correct.points[0], text: '用了 984 次。' }] },
+    },
+    { name: '错误重用同条', value: { ...correct, points: [...correct.points, ...correct.points] } },
+    { name: '建议含链接', value: { ...correct, gap: 'https://example.invalid/' } },
+    { name: '缺少字段', value: { points: [] } },
+    { name: '上游错误', value: new Error('sensitive-upstream') },
+    { name: '无法解析', value: 'sensitive-upstream' },
+  ])('$name 时回到本地片段，错误信息不外泄', async ({ value }) => {
+    const a = await setup()
+    await a.run({ op: 'example', sample: 'forge' })
+    await a.run(
+      { op: 'challenge', ...a.fields, question: '06:54', role: 'tech', live: true },
+      testRuntime(value),
+    )
+    const q = a.p.issues[0]!
+    expect(q.preparation?.mode).toBe('fallback')
+    expect(q.preparation?.points[0]?.quote).toContain('86.7%')
+    expect(JSON.stringify(a.s)).not.toContain('sensitive-upstream')
+  })
+  it('无命中不联网、不默认选中原文，可指定真实锚点', async () => {
+    const a = await setup()
+    await a.run({ op: 'example', sample: 'water' })
+    let requests = 0
+    const runtime = testRuntime(correct)
+    runtime.client!.generateJson = async () => {
+      requests++
+      throw new Error('unreachable')
+    }
+    const q = { op: 'challenge', role: 'tech', question: '火星卫星轨道', live: true } as const
+    await a.run({ ...q, ...a.fields }, runtime)
+    expect(a.p.issues[0]).toMatchObject({
+      risk: 'high',
+      refs: [],
+      preparation: { mode: 'rule', points: [] },
+    })
+    const ref = { doc: 'meters', n: 1 }
+    await a.run({ ...q, ...a.fields, live: false, ref }, runtime)
+    expect(a.p.issues[0]).toMatchObject({ refs: [ref], preparation: { mode: 'rule', anchor: ref } })
+    expect(requests).toBe(0)
+  })
+})
 function stub(good: boolean): LlmClient {
   return {
     mode: 'live',

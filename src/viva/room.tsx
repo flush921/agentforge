@@ -1,11 +1,14 @@
-import Image from 'next/image'
+import { Scene } from './scene'
+import { excerpt } from '@/defense/retrieve'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
   Check,
   ArrowRight,
   ArrowUpRight,
   Box,
-  Camera,
+  Presentation,
+  X,
+  Network,
   ChevronLeft,
   ChevronRight,
   ClipboardCheck,
@@ -25,13 +28,15 @@ import {
   Send,
   Lightbulb,
   List,
-  Volume2,
+  MessageCircleQuestion,
   Sparkles,
 } from 'lucide-react'
 import {
   judge,
   judges,
   lastQuestion,
+  locate,
+  keyOf,
   verdicts,
   resolved,
   type LinkRef,
@@ -51,83 +56,65 @@ import {
   IconButton,
   Modal,
   Empty,
+  DocIcon,
   To,
   fmt,
 } from './shared'
 import { pathFor } from './client'
-import { Citations, NoMaterials, EvidencePicker } from './evidence'
+import { Citations, NoMaterials, EvidencePicker, Sheet } from './evidence'
 import { OpenLab } from './calculation'
-import { Challenge, ModelNote } from './project'
+import { Challenge, ModelNote, PreparationView } from './followup'
 import { TaskForm } from './team'
-import { ReadAloud, VoiceInput } from './voice'
+import { VoiceInput } from './voice'
 import type { Stage } from './stage'
-import { qualityLabel } from './stage-view'
+import { qualityLabel, type Angle } from './stage-view'
 
 function Theater({
   role,
-  speaking,
   choose,
   question,
   index,
   total,
   step,
-  onSpeak,
+  issue,
+  speaking,
 }: {
   role: Role
-  speaking: boolean
   choose: (r: Role) => void
   question: string
   index: number
   total: number
   step: (n: number) => void
-  onSpeak: (value: boolean) => void
+  issue: Issue
+  speaking: boolean
 }) {
+  const p = useProject()
   const [quality, qualityTo] = useState<keyof typeof qualityLabel>('loading')
-  const [close, detail] = useState(false)
+  const [angle, view] = useState<Angle>('panel')
   const [large, expand] = useState(false)
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const [still, flat] = useState(false)
+  const [display, select] = useState<{ issue: string; index: number }>()
+  const active = display?.issue === issue.id ? display.index : -1
+  const source = active >= 0 ? issue.refs[active] : undefined
+  const page = source ? locate(p.documents, source) : undefined
+  const documentSource = page ? p.documents.find((d) => d.id === page.doc) : undefined
   const target = useRef<HTMLDivElement>(null)
-  const controller = useRef<Stage | null>(null)
-  const latest = useRef({ role, speaking, choose, close })
-  const interactive = quality === 'loading' || quality === 'ready'
-  useEffect(() => {
-    latest.current = { role, speaking, choose, close }
-    controller.current?.focus(role)
-    controller.current?.speak(speaking)
-    controller.current?.closeup(close)
-  }, [role, speaking, choose, close])
-  useEffect(() => {
-    if (!interactive) return
-    let current = true
-    const fallback = () => {
-      if (current) qualityTo('failed')
-    }
-    import('./stage')
-      .then(({ mount }) => {
-        if (current && canvas.current) {
-          const scene = mount(
-            canvas.current,
-            latest.current.role,
-            (id) => latest.current.choose(id),
-            fallback,
-          )
-          controller.current = scene
-          scene.speak(latest.current.speaking)
-          scene.closeup(latest.current.close)
-          qualityTo('ready')
-        }
-      })
-      .catch(fallback)
-    return () => {
-      current = false
-      controller.current?.dispose()
-      controller.current = null
-    }
-  }, [interactive])
+  const api = useRef<Stage | null>(null)
+  const interactive = quality === 'ready'
   useEffect(() => {
     const fn = () => expand(document.fullscreenElement === target.current)
     const escape = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !document.fullscreenElement) expand(false)
+      if (document.fullscreenElement !== target.current || e.altKey || e.ctrlKey || e.metaKey)
+        return
+      if (e.key === 'ArrowLeft' && index > 0) {
+        e.preventDefault()
+        step(index - 1)
+      }
+      if (e.key === 'ArrowRight' && index < total - 1) {
+        e.preventDefault()
+        step(index + 1)
+      }
     }
     document.addEventListener('fullscreenchange', fn)
     document.addEventListener('keydown', escape)
@@ -135,59 +122,70 @@ function Theater({
       document.removeEventListener('fullscreenchange', fn)
       document.removeEventListener('keydown', escape)
     }
-  }, [])
+  }, [index, total, step])
   async function full() {
     if (document.fullscreenElement) await document.exitFullscreen().catch(() => expand(false))
     else if (large) expand(false)
     else if (target.current?.requestFullscreen)
       await target.current.requestFullscreen().catch(() => expand((v) => !v))
-    else expand((v) => !v)
+    else expand(true)
   }
+  const cameras = [
+    ['panel', '评委席'],
+    ['portrait', '特写'],
+    ['loft', '全景'],
+  ] as const
+  const section = judge(role)
   return (
     <div className={'theater ' + (large ? 'expanded' : '')} ref={target}>
       <div className="stage-window">
-        {quality !== 'ready' && (
-          <div className="still">
-            <Image
-              src="/viva/panel.png"
-              alt="三位模拟评委"
-              fill
-              sizes="(max-width:900px) 100vw, 735px"
-              loading="eager"
-            />
-            {judges.map((j) => (
-              <button key={j.id} aria-label={'选择' + j.name} onClick={() => choose(j.id)} />
-            ))}
-          </div>
-        )}
-        {interactive && (
-          <canvas className={quality} aria-label="交互式三维答辩厅，下方可切换评委" ref={canvas} />
-        )}
+        <Scene
+          role={role}
+          choose={choose}
+          angle={angle}
+          speaking={speaking}
+          still={still}
+          api={api}
+          report={qualityTo}
+        />
         <div className="venue-tags">
           <span>
             {quality === 'loading' ? (
               <LoaderCircle className="spin" size={14} />
-            ) : quality === 'ready' ? (
-              <Box size={14} />
             ) : (
-              <Photo size={14} />
+              <i className="status-glint" />
             )}
-            {qualityLabel[quality]}
+            {qualityLabel[quality]} <b> / </b> {String(index + 1).padStart(2, '0')} ·{' '}
+            {String(total).padStart(2, '0')}
           </span>
         </div>
         <div className="scene-tools">
-          {quality === 'ready' && (
-            <IconButton
-              icon={Camera}
-              className={close ? 'on' : ''}
-              label={close ? '全景镜头' : '聚焦当前评委'}
-              onClick={() => detail(!close)}
-            />
+          {interactive && (
+            <div className="camera-angles">
+              {cameras.map(([value, name]) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={angle === value}
+                  onClick={() => {
+                    view(value)
+                    api.current?.turn(0)
+                  }}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
           )}
           <IconButton
             icon={interactive ? Photo : Box}
-            label={interactive ? '切换到插画视图' : '启用 3D 场景'}
-            onClick={() => qualityTo(interactive ? 'still' : 'loading')}
+            label={interactive ? '切换到轻量视图' : '启用 3D 场景'}
+            onClick={() => {
+              if (quality === 'failed' && !still) {
+                flat(true)
+                requestAnimationFrame(() => flat(false))
+              } else flat(!still)
+            }}
           />
           <IconButton
             icon={large ? Minimize2 : Maximize2}
@@ -195,27 +193,93 @@ function Theater({
             onClick={full}
           />
         </div>
+        <div className="stage-lower">
+          <div className="lower-third" key={question}>
+            <i />
+            <strong>{section.name}</strong>
+            <span>{section.title}</span>
+            <small>{speaking ? '正在提问' : '等待作答'}</small>
+          </div>
+          {!!issue.refs.length && (
+            <button
+              className="projection"
+              onClick={() => select(page ? undefined : { issue: issue.id, index: 0 })}
+              aria-pressed={!!page}
+            >
+              <Presentation size={15} /> {page ? '收起投影' : '证据投影'} <b>{issue.refs.length}</b>
+            </button>
+          )}
+        </div>
+        {page && documentSource && (
+          <div className="projection-screen">
+            <div className="row apart">
+              <span className="row flex1">
+                <DocIcon kind={documentSource.kind} />
+                <strong className="clip">{page.file}</strong>
+              </span>
+              <IconButton icon={X} label="关闭证据投影" onClick={() => select(undefined)} />
+            </div>
+            <div className="projected-body" key={keyOf(page)}>
+              {['pdf', 'image', 'video'].includes(documentSource.kind) && (
+                <Sheet doc={documentSource} n={page.n} />
+              )}
+              <strong>{page.label}</strong>
+              <p>{excerpt(page.text, question, large ? 730 : 300)}</p>
+            </div>
+            <div className="row wrap">
+              {issue.refs.map((ref, i) => (
+                <button
+                  key={keyOf(ref)}
+                  type="button"
+                  aria-label={'投影第 ' + (i + 1) + ' 处依据'}
+                  aria-pressed={i === active}
+                  onClick={() => select({ issue: issue.id, index: i })}
+                >
+                  {i + 1}
+                </button>
+              ))}
+              <small>原文摘录</small>
+            </div>
+          </div>
+        )}
       </div>
       <div className="jury">
-        {judges.map((j) => (
-          <button key={j.id} onClick={() => choose(j.id)} aria-pressed={role === j.id}>
-            <Face id={j.id} size={39} />
-            <span>
-              <strong>{j.name}</strong>
-              <small>{j.title}</small>
-            </span>
-            {j.id === role && (speaking ? <Volume2 size={16} /> : <span className="dot" />)}
-          </button>
-        ))}
+        {judges.map((j) => {
+          const items = p.issues.filter((q) => q.role === j.id)
+          const count = items.findIndex((q) => q.id === issue.id)
+          return (
+            <button
+              key={j.id}
+              onClick={() => {
+                select(undefined)
+                choose(j.id)
+              }}
+              aria-pressed={role === j.id}
+              title={role === j.id ? '切到同一位评委的下一问' : '请' + j.name + '提问'}
+            >
+              <Face id={j.id} size={38} />
+              <span>
+                <strong>{j.name}</strong>
+                <small>{j.title}</small>
+              </span>
+              <span className="seat-count">
+                {!items.length
+                  ? '+'
+                  : count >= 0
+                    ? count + 1 + ' / ' + items.length
+                    : items.length + ' 题'}
+              </span>
+            </button>
+          )
+        })}
       </div>
       {large && (
         <div className="stage-caption">
           <div className="row apart wrap">
             <strong>
-              {judge(role).name} · {judge(role).title}
+              {section.name} · {section.title}
             </strong>
             <div className="row">
-              <ReadAloud text={question} role={role} speaking={speaking} onSpeak={onSpeak} />
               <IconButton
                 icon={ChevronLeft}
                 label="全屏上一题"
@@ -264,7 +328,7 @@ function Queue({ issue }: { issue: string }) {
       </div>
       <div className="actions">
         <button className="btn" onClick={() => show(<Challenge />)}>
-          添加追问
+          现场追问
         </button>
         <a className="btn primary" onClick={() => show(null)} href={'#/' + pathFor(p.id, 'report')}>
           结束并查看复盘
@@ -273,24 +337,82 @@ function Queue({ issue }: { issue: string }) {
     </Modal>
   )
 }
+function QuestionRail({ issue, step }: { issue: Issue; step: (n: number) => void }) {
+  const p = useProject()
+  const rail = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const box = rail.current
+    const current = box?.querySelector<HTMLElement>('[aria-current="step"]')
+    if (!box || !current) return
+    const center = () => {
+      if (box.scrollWidth <= box.clientWidth) return
+      box.scrollLeft = current.offsetLeft - (box.clientWidth - current.offsetWidth) / 2
+    }
+    center()
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(center)
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [issue.id, p.issues.length])
+  return (
+    <div className="question-rail" role="group" aria-label="按题号切换评委问题" ref={rail}>
+      {p.issues.map((q, i) => {
+        const label = `第 ${i + 1} 题 · ${judge(q.role).name} · ${q.title} · ${verdicts[q.status]}`
+        return (
+          <button
+            key={q.id}
+            className={'seat-' + q.role + ' ' + q.status}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-current={issue.id === q.id ? 'step' : undefined}
+            onClick={() => step(i)}
+          >
+            {resolved(q) && issue.id !== q.id ? (
+              <Check size={14} strokeWidth={2.7} />
+            ) : (
+              String(i + 1).padStart(2, '0')
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 export function Room() {
   const p = useProject()
   const { route, show } = useViva()
   const first = p.issues.find((q) => !resolved(q)) ?? p.issues[0]
   const [start] = useState(first?.id)
-  const [speaking, speak] = useState(false)
   const q = p.issues.find((x) => x.id === (route.item ?? start)) ?? first
+  const [finished, finish] = useState('')
+  const prompt = q ? lastQuestion(p, q) : ''
+  const cue = q ? q.id + ':' + prompt : ''
+  const speaking = !!cue && finished !== cue
+  useEffect(() => {
+    if (!cue) return
+    const timer = setTimeout(
+      () => finish(cue),
+      Math.min(10500, Math.max(2900, prompt.length * 123)),
+    )
+    return () => clearTimeout(timer)
+  }, [cue, prompt])
   if (!p.documents.length) return <NoMaterials />
   if (!q)
     return (
       <Empty title="当前版本还没有答辩问题">
-        <To path={pathFor(p.id)}>回评审台生成问题</To>
+        <To path={pathFor(p.id)}>回到多模态分析</To>
       </Empty>
     )
   const i = p.issues.indexOf(q)
-  const question = lastQuestion(p, q)
+  const question = prompt
   const follow = question !== q.question
-  const goTo = (v: number) => go(pathFor(p.id, 'room', p.issues[v]!.id))
+  const goTo = (v: number) => {
+    const next = p.issues[v]
+    if (!next || next.id === q.id) return
+    finish('')
+    go(pathFor(p.id, 'room', next.id))
+  }
   const pick = (role: Role) => {
     const options = p.issues.filter((x) => x.role === role)
     const picked =
@@ -316,7 +438,7 @@ export function Room() {
             index={i}
             total={p.issues.length}
             step={goTo}
-            onSpeak={speak}
+            issue={q}
           />
           <div className="prompt">
             <div className="row apart">
@@ -324,7 +446,11 @@ export function Room() {
                 <span className="chip">{follow ? '评委追问' : '评委提问'}</span>
                 <strong>{judge(q.role).name}</strong>
               </div>
-              <ReadAloud text={question} role={q.role} speaking={speaking} onSpeak={speak} />
+              <a className="link evidence-shortcut" href={'#/' + pathFor(p.id, 'graph', q.id)}>
+                <Network size={15} />
+                证据图谱 <span>{q.refs.length}</span>
+                <ArrowUpRight size={14} />
+              </a>
             </div>
             {follow && (
               <details className="more">
@@ -332,7 +458,9 @@ export function Room() {
                 <p>{q.question}</p>
               </details>
             )}
-            <h2>{question}</h2>
+            <h2 key={cue} aria-live="polite">
+              {question}
+            </h2>
             <div className="row between wrap">
               <div className="row">
                 <button className="link" onClick={() => show(<Queue issue={q.id} />)}>
@@ -353,6 +481,11 @@ export function Room() {
               </div>
               <div className="row">
                 {q.check && <OpenLab check={q.check} />}
+                <IconButton
+                  label="现场追问"
+                  icon={MessageCircleQuestion}
+                  onClick={() => show(<Challenge initial={q.role} />)}
+                />
                 <button className="btn small" onClick={() => show(<TaskForm issue={q.id} />)}>
                   <ClipboardCheck size={15} />
                   转为任务
@@ -364,11 +497,9 @@ export function Room() {
         <div className="room-progress">
           <span className="row">
             <Check size={16} />
-            {done} / {p.issues.length} 已澄清或修订
+            {done} / {p.issues.length} 已处理
           </span>
-          <span>
-            <i style={{ width: (done / p.issues.length) * 100 + '%' }} />
-          </span>
+          <QuestionRail issue={q} step={goTo} />
           <To path={pathFor(p.id, 'report')}>结束并复盘</To>
         </div>
       </section>
@@ -635,9 +766,11 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
       <details className="hint-guide">
         <summary>
           <Lightbulb size={16} />
-          答题提示{builtin ? '与示范' : ''}
+          {q.preparation ? '查看现场取证' : '答题提示'}
+          {builtin ? '与示范' : ''}
         </summary>
         <p>{q.advice}</p>
+        {q.preparation && <PreparationView value={q.preparation} />}
         {builtin && (
           <button
             type="button"

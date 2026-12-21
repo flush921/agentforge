@@ -1,4 +1,5 @@
 import 'server-only'
+import { upgradeSample } from '@/defense/panel'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
 import path from 'node:path'
@@ -149,7 +150,7 @@ export function getProject(db: DB, a: Actor, pid: string): Project {
     )
     .get(pid, a.id)
   if (!r) throw new VivaError('项目不存在或尚未加入。', 404)
-  return JSON.parse(String(r.body))
+  return upgradeSample(JSON.parse(String(r.body)) as Project)
 }
 function roomForProject(db: DB, author: string) {
   const cap = db
@@ -355,7 +356,7 @@ export function snapshot(
     )
     .iterate(a.id)
   for (const record of list) {
-    const p = JSON.parse(String(record.body)) as Project
+    const p = upgradeSample(JSON.parse(String(record.body)) as Project)
     const roster = members(db, p.id)
     if (p.id === pid) project = { ...p, members: roster }
     projects.push({

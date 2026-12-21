@@ -74,7 +74,11 @@ export function abortable<T>(work: Promise<T>, signal: AbortSignal): Promise<T> 
     work.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop))
   })
 }
-async function ocr(image: File | HTMLCanvasElement, progress: Progress, signal: AbortSignal) {
+export async function ocr(
+  image: File | HTMLCanvasElement,
+  progress: Progress,
+  signal: AbortSignal,
+) {
   const { createWorker, OEM } = await import('tesseract.js')
   signal.throwIfAborted()
   const url = location.origin + support
@@ -143,7 +147,8 @@ async function parsePdf(file: File, progress: Progress, signal: AbortSignal) {
         .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
         .join('')
         .trim()
-      if (!text) {
+      const raster = !text
+      if (raster) {
         if (scanned++ >= 5) throw new VivaError('一次最多识别 5 页扫描件，请节选后导入。')
         const view = source.getViewport({ scale: 1 })
         const viewport = source.getViewport({
@@ -156,7 +161,8 @@ async function parsePdf(file: File, progress: Progress, signal: AbortSignal) {
         text = await ocr(canvas, progress, signal)
         canvas.width = canvas.height = 0
       }
-      if (text) parts.push(...segments(scrub(text), '第 ' + page + ' 页', page))
+      if (text)
+        parts.push(...segments(scrub(text), '第 ' + page + ' 页' + (raster ? ' · OCR' : ''), page))
       source.cleanup()
     }
     return parts
@@ -165,6 +171,46 @@ async function parsePdf(file: File, progress: Progress, signal: AbortSignal) {
     if (!load.destroyed) await load.destroy()
   }
 }
+const slideIndex = 'ppt/presentation.xml'
+const slideLinks = 'ppt/_rels/presentation.xml.rels'
+function officeXml(data: Uint8Array) {
+  const xml = new TextDecoder().decode(data)
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new VivaError('不支持含外部实体的文档。')
+  const dom = new DOMParser().parseFromString(xml, 'application/xml')
+  if (dom.getElementsByTagNameNS('*', 'parsererror').length)
+    throw new VivaError('Office 文档内容无法读取，请另存为 PDF 或复制关键段落。')
+  return dom
+}
+
+// PowerPoint can retain filenames after slides are reordered. Cite the deck order,
+// counting slides with no text as well, and never follow external targets.
+function deckOrder(files: Record<string, Uint8Array>) {
+  const manifest = files[slideIndex],
+    relations = files[slideLinks]
+  if (!manifest && !relations)
+    return Object.keys(files).sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+  const invalid = () => new VivaError('无法确定幻灯片顺序，请用 PowerPoint 重新保存或导出为 PDF。')
+  if (!manifest || !relations) throw invalid()
+  const order = officeXml(manifest).getElementsByTagNameNS('*', 'sldIdLst')[0]
+  if (!order) throw invalid()
+  const links = new Map<string, string>()
+  for (const item of Array.from(officeXml(relations).getElementsByTagNameNS('*', 'Relationship'))) {
+    if (item.getAttribute('TargetMode') === 'External') continue
+    const id = item.getAttribute('Id')
+    const slide = item.getAttribute('Target')?.match(/^(?:\/ppt\/|\.\/)?(slides\/slide\d+\.xml)$/)
+    if (id && slide) links.set(id, 'ppt/' + slide[1])
+  }
+  const seen = new Set<string>()
+  return Array.from(order.getElementsByTagNameNS('*', 'sldId'), (entry) => {
+    const attr = Array.from(entry.attributes).find(
+      (a) => a.localName === 'id' && a.namespaceURI?.endsWith('/relationships'),
+    )
+    const target = links.get(attr?.value ?? '')
+    if (!target || !files[target] || seen.has(target)) throw invalid()
+    seen.add(target)
+    return target
+  })
+}
 async function parseOffice(file: File, slides: boolean) {
   const { unzipSync } = await import('fflate')
   const selected: { name: string; size: number }[] = []
@@ -172,7 +218,9 @@ async function parseOffice(file: File, slides: boolean) {
     filter: (entry) => {
       if (
         !(slides
-          ? /^ppt\/slides\/slide\d+\.xml$/.test(entry.name)
+          ? entry.name === slideIndex ||
+            entry.name === slideLinks ||
+            /^ppt\/slides\/slide\d+\.xml$/.test(entry.name)
           : entry.name === 'word/document.xml')
       )
         return false
@@ -182,16 +230,13 @@ async function parseOffice(file: File, slides: boolean) {
     },
   })
   const parts: Part[] = []
-  for (const key of Object.keys(files).sort((a, b) =>
-    a.localeCompare(b, 'en', { numeric: true }),
-  )) {
-    const xml = new TextDecoder().decode(files[key])
-    if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new VivaError('不支持含外部实体的文档。')
-    const dom = new DOMParser().parseFromString(xml, 'application/xml')
+  const keys = slides ? deckOrder(files) : Object.keys(files)
+  for (const [i, key] of keys.entries()) {
+    const dom = officeXml(files[key]!)
     const content = Array.from(dom.getElementsByTagNameNS('*', 'p'), (p) =>
       Array.from(p.getElementsByTagNameNS('*', 't'), (node) => node.textContent).join(''),
     ).join('\n')
-    const n = Number(key.match(/(\d+)\.xml$/)?.[1])
+    const n = i + 1
     if (content.trim())
       parts.push(
         ...segments(scrub(content), slides ? '幻灯片 ' + n : '正文', slides ? n : undefined),
