@@ -9,6 +9,7 @@ export interface Stage {
   speak: (speaking: boolean) => void
   angle: (angle: Angle) => void
   turn: (direction: number) => void
+  display: (mode: Space) => void
   dispose: () => void
 }
 
@@ -18,6 +19,7 @@ export function mount(
   onPick: (r: Role) => void,
   onFailure: () => void,
   gallery?: Space,
+  onReady?: () => void,
 ): Stage {
   const renderer = new T.WebGLRenderer({
     canvas,
@@ -34,7 +36,12 @@ export function mount(
   renderer.shadowMap.needsUpdate = true
   const scene = new T.Scene()
   if (!gallery) scene.background = new T.Color('#103d3a')
-  const camera = new T.PerspectiveCamera(gallery ? 12 : 25, 2, 0.1, 180)
+  const camera = new T.PerspectiveCamera(
+    gallery ? 12 : 25,
+    2,
+    gallery ? 24 : 0.42,
+    gallery ? 130 : 70,
+  )
   const s = workshop()
   const key = new T.DirectionalLight('#fff0d4', 2.32)
   key.castShadow = true
@@ -58,13 +65,52 @@ export function mount(
   soft.position.set(4, 1, 3)
   scene.add(key, rim, soft, new T.HemisphereLight('#fffcf2', '#e4d5bb', 1.49))
   const panel: ReturnType<typeof professor>[] = []
-  let animateScene: ((t: number) => void) | undefined
-  if (gallery === 'archive') animateScene = archiveScene(scene, s)
-  else if (gallery === 'atlas') animateScene = atlasScene(scene, s)
-  else {
-    auditorium(scene, s, !!gallery)
+  // Keep the renderer and the active image across changes of exhibit. Each model
+  // is assembled at most once per visit, sharing the light rig and the canvas.
+  type Display = { root: T.Scene; update?: (time: number) => void }
+  const hall = gallery ? new T.Scene() : scene
+  if (gallery) scene.add(hall)
+  const exhibits: Partial<Record<Space, Display>> = { hall: { root: hall } }
+  function exhibit(mode: Space): Display {
+    const ready = exhibits[mode]
+    if (ready) return ready
+    const root = new T.Scene()
+    scene.add(root)
+    const update = mode === 'archive' ? archiveScene(root, s) : atlasScene(root, s)
+    return (exhibits[mode] = { root, update })
+  }
+  const sequence: Space[] = ['hall', 'archive', 'atlas']
+  let slide: { from: Space; direction: number; fraction: number } | undefined
+  let queued: Space | undefined
+  const angles: Record<Space, number> = { hall: 0.301, archive: -0.121, atlas: 0.173 }
+  const stageHeight: Record<Space, number> = { hall: 1, archive: 1.103, atlas: 1.103 }
+  if (gallery && gallery !== 'hall') {
+    hall.visible = false
+    exhibit(gallery)
+  }
+  function display(mode: Space) {
+    if (!gallery) return
+    queued = undefined
+    if (gallery === mode) return
+    if (slide) {
+      queued = mode
+      return
+    }
+    const from = gallery
+    gallery = mode
+    // Do not let a queued scene appear at the origin during the last frame
+    // of the previous slide. It becomes visible only after placement.
+    const incoming = exhibit(mode).root
+    incoming.visible = false
+    const direction = (sequence.indexOf(mode) - sequence.indexOf(from) + 3) % 3 === 1 ? 1 : -1
+    slide = { from, direction, fraction: 0 }
+    desired = rise = 0
+    dirty = true
+  }
+  {
+    auditorium(hall, s, !!gallery)
     for (const [i, j] of judges.entries()) {
-      const p = professor(scene, j.id, (i - 1) * 2.29, s)
+      const p = professor(hall, j.id, (i - 1) * 2.29, s)
       panel.push(p)
       graphic(p.tag, s, [0, 0, 0.074], 0.598, 0.175, 256, 76, (ctx) => {
         ctx.font = '600 52px "Microsoft YaHei", sans-serif'
@@ -84,7 +130,7 @@ export function mount(
   lit.emissive.set('#60ffc4')
   lit.emissiveIntensity = 0.84
   const bar = panel.length
-    ? s.box(scene, '#8bffcc', [0, 0.806, 1.871], [1.274, 0.042, 0.043], 0.019)
+    ? s.box(hall, '#8bffcc', [0, 0.806, 1.871], [1.274, 0.042, 0.043], 0.019)
     : undefined
   if (bar) {
     bar.castShadow = false
@@ -107,7 +153,7 @@ export function mount(
     const rect = canvas.getBoundingClientRect()
     aim.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
     aim.y = 1 - ((e.clientY - rect.top) / rect.height) * 2
-    if (!panel.length) return
+    if (!panel.length || slide || (gallery && gallery !== 'hall')) return
     raycaster.setFromCamera(aim, camera)
     let distance = Infinity,
       selected: Role | undefined
@@ -200,11 +246,13 @@ export function mount(
   let arrival = gallery ? 0 : 1
   let posed = 0,
     dolly = 0
-  let elapsed = 0
+  let elapsed = 0,
+    painted = false
   function motion(t: number) {
     if (!alive || !visible || document.hidden) return
     frame = requestAnimationFrame(motion)
-    if ((reduce.matches && !dirty) || (!dirty && t - last < (gallery ? 38 : 32))) return
+    if ((reduce.matches && !dirty && !slide) || (!dirty && t - last < (slide || pointer ? 15 : 31)))
+      return
     const dt = last ? Math.min(0.12, (t - last) / 1000) : 1 / 60
     last = t
     elapsed += dt
@@ -213,7 +261,9 @@ export function mount(
     const x = panel.find((p) => p.id === current.role)?.at ?? 0
     const drag =
       desired +
-      (reduce.matches ? 0 : offset * 0.063 + (gallery ? Math.sin(0.442 * time) * 0.045 : 0))
+      (reduce.matches || pointer
+        ? 0
+        : offset * 0.037 + (gallery ? Math.sin(0.392 * time) * 0.035 : 0))
     targetX = T.MathUtils.lerp(targetX, x, damp)
     yaw = T.MathUtils.lerp(yaw, drag, damp)
     pitch = T.MathUtils.lerp(pitch, rise + (reduce.matches ? 0 : over * 0.036), damp)
@@ -224,19 +274,65 @@ export function mount(
     const entry = arrival * arrival * (3 - 2 * arrival)
     const tan = Math.tan((camera.fov * Math.PI) / 360)
     if (gallery) {
+      if (slide) slide.fraction = reduce.matches ? 1 : Math.min(1, slide.fraction + dt / 0.82)
+      const phase = slide?.fraction ?? 1
+      const t = phase * phase * (3 - 2 * phase)
+      const from = slide?.from ?? gallery
       const distance =
-        Math.max((gallery === 'hall' ? 4.87 : 4.62) + Math.abs(pitch) * 3.4, 6.08 / camera.aspect) /
-        tan
-      const azimuth = yaw + (gallery === 'hall' ? 0.301 : gallery === 'archive' ? -0.121 : 0.173)
-      const altitude = (gallery === 'hall' ? 0.274 : 0.298) + pitch
+        Math.max(
+          T.MathUtils.lerp(from === 'hall' ? 4.87 : 4.62, gallery === 'hall' ? 4.87 : 4.62, t) +
+            Math.abs(pitch) * 3.4,
+          6.08 / camera.aspect,
+        ) / tan
+      const depth = Math.max(1, Math.floor(distance / 6) * 6 - 15)
+      if (camera.near !== depth) {
+        camera.near = depth
+        camera.far = depth + 46
+        camera.updateProjectionMatrix()
+      }
+      const azimuth = yaw + T.MathUtils.lerp(angles[from], angles[gallery], t)
+      const altitude =
+        T.MathUtils.lerp(from === 'hall' ? 0.274 : 0.298, gallery === 'hall' ? 0.274 : 0.298, t) +
+        pitch
       const horizontal = Math.cos(altitude) * distance
-      const height = gallery === 'hall' ? 1.0 : 1.103
+      const height = T.MathUtils.lerp(stageHeight[from], stageHeight[gallery], t)
       camera.position.set(
         horizontal * Math.sin(azimuth),
         height + distance * Math.sin(altitude),
         horizontal * Math.cos(azimuth),
       )
       camera.lookAt(0, height, 0)
+      const incoming = exhibit(gallery)
+      incoming.update?.(time)
+      if (slide) {
+        const outgoing = exhibit(slide.from)
+        outgoing.update?.(time)
+        // Travel across the camera plane, not the world X axis, so models stay
+        // separated even when the previous item has been spun sideways.
+        const direction = slide.direction
+        const stride = (distance * tan * camera.aspect + 6.51) * direction
+        const move = (item: Display, pos: number) => {
+          item.root.position.set(
+            pos * stride * Math.cos(azimuth),
+            -0.16 * Math.sin(t * Math.PI),
+            -pos * stride * Math.sin(azimuth),
+          )
+          item.root.rotation.y = pos * 0.218 * direction
+          item.root.scale.setScalar(1 - Math.sin(t * Math.PI) * 0.11)
+        }
+        move(outgoing, -t)
+        move(incoming, 1 - t)
+        incoming.root.visible = true
+        renderer.shadowMap.needsUpdate = true
+        if (phase >= 1) {
+          outgoing.root.visible = false
+          outgoing.root.position.set(0, 0, 0)
+          outgoing.root.rotation.y = 0
+          incoming.root.position.set(0, 0, 0)
+          slide = undefined
+          if (queued) display(queued)
+        }
+      }
     } else {
       const stageFocus =
         !reduce.matches && current.angle === 'panel' && current.speaking && !pointer ? 1 - entry : 0
@@ -295,14 +391,17 @@ export function mount(
       p.elbows[1]!.rotation.x = -speaking * 0.069 * (1 - nod)
       p.led.material = active ? lit : off
     }
-    animateScene?.(time)
-    if (t - shadowTime > 217 && !reduce.matches) {
+    if (t - shadowTime > 115 && !reduce.matches) {
       renderer.shadowMap.needsUpdate = true
       shadowTime = t
     }
     dirty = false
     try {
       renderer.render(scene, camera)
+      if (!painted) {
+        painted = true
+        onReady?.()
+      }
     } catch {
       alive = false
       onFailure()
@@ -316,13 +415,21 @@ export function mount(
       frame = requestAnimationFrame(motion)
     }
   }
+  let viewWidth = 0,
+    viewHeight = 0,
+    viewRatio = 0
   function layout() {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
-    if (!w || !h) return
+    if (!w || !h || !alive) return
+    const ratio = Math.min(1.86, window.devicePixelRatio || 1, 1760 / w)
+    if (w === viewWidth && h === viewHeight && ratio === viewRatio) return
+    viewWidth = w
+    viewHeight = h
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-    renderer.setPixelRatio(Math.min(1.86, window.devicePixelRatio || 1, 1760 / w))
+    if (ratio !== viewRatio) renderer.setPixelRatio(ratio)
+    viewRatio = ratio
     renderer.setSize(w, h, false)
     start()
   }
@@ -347,6 +454,7 @@ export function mount(
   document.addEventListener('visibilitychange', start)
   layout()
   return {
+    display,
     focus(r) {
       current.role = r
       dirty = true

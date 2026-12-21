@@ -26,6 +26,7 @@ export function renderOrbit(
   links: OrbitLink[],
   initial: string,
   select: (key: string) => void,
+  describe: (id: string) => void,
 ): OrbitController | undefined {
   const context = canvas.getContext('2d')
   if (!context) return
@@ -57,6 +58,7 @@ export function renderOrbit(
   let settling = 1
   function distribute(id: string) {
     picked = id
+    labels.clear()
     next = neighborhood(nodes, links, id)
     const map = new Map<string, Point>()
     map.set(picked, { x: 0, y: 0, z: 0 })
@@ -192,27 +194,40 @@ export function renderOrbit(
     }
     ctx.globalAlpha = 1
   }
-  function annotate(points: Projection[]) {
+  // A label keeps its side for the lifetime of a rotation. If another point
+  // crosses it, first fade the text, then find space. Pointer hover is paint only.
+  type Label = { side: number; alpha: number; blocked: number; clear: number }
+  const labels = new Map<string, Label>()
+  let animatingLabels = false
+  const overlaps = (a: Box, b: Box, pad: number) =>
+    a.x < b.x + b.w + pad && a.x + a.w > b.x - pad && a.y < b.y + b.h + pad && a.y + a.h > b.y - pad
+
+  function annotate(points: Projection[], dt: number) {
     const occupied: Box[] = points.map((p) => ({
-      x: p.x - p.r - 3,
-      y: p.y - p.r - 3,
-      w: p.r * 2 + 6,
-      h: p.r * 2 + 6,
+      x: p.x - p.r - 2,
+      y: p.y - p.r - 2,
+      w: p.r * 2 + 4,
+      h: p.r * 2 + 4,
     }))
     const compact = width < 560
-    const limit = compact ? 11 : 23
+    const limit = compact ? 10 : 21
+    const density = canvas.width / width
+    const snap = (value: number) => Math.round(value * density) / density
+    const moving = dragged || settling > 0.042 || (spin && !hovered && !reduce.matches)
     let count = 0
+    animatingLabels = false
     for (const p of points) {
-      if (count >= limit) break
       const { node, x, y, r } = p
-      const priority = node.key === picked || node.key === hovered
-      const text = crop(caption(node), priority ? (compact ? 11 : 18) : compact ? 6 : 10)
-      const font = priority ? (compact ? 12 : 14) : compact ? 11 : 12
+      const primary = node.key === picked
+      let state = labels.get(node.key)
+      if (count >= limit && !state?.alpha) continue
+      const text = crop(caption(node), primary ? (compact ? 11 : 18) : compact ? 6 : 10)
+      const font = primary ? (compact ? 12 : 14) : compact ? 11 : 12
       ctx.font =
-        (priority ? '650 ' : '520 ') + font + 'px "Microsoft Yahei","PingFang SC",sans-serif'
+        (primary ? '650 ' : '520 ') + font + 'px "Microsoft Yahei","PingFang SC",sans-serif'
       const w = Math.ceil(ctx.measureText(text).width) + 16,
         h = font + 12,
-        off = r + (priority ? 13 : 6)
+        off = r + (primary ? 13 : 8)
       const alternatives = [
         [x - w / 2, y + off],
         [x - w / 2, y - h - off],
@@ -225,51 +240,88 @@ export function renderOrbit(
         w,
         h,
       }))
-      const box =
-        proposals.find(
-          (b) =>
-            !occupied.some(
-              (c) =>
-                b.x < c.x + c.w + 2 &&
-                b.x + b.w > c.x - 2 &&
-                b.y < c.y + c.h + 3 &&
-                b.y + b.h > c.y - 3,
-            ),
-        ) ?? (priority ? proposals[0] : undefined)
-      if (!box) continue
-      occupied.push(box)
-      count++
-      hits.push({ box, key: node.key })
-      ctx.fillStyle = priority ? '#0d3435f5' : '#092829de'
-      ctx.strokeStyle = legend(node) + (priority ? 'b2' : '2b')
+      const free = (box: Box, margin: number) => !occupied.some((c) => overlaps(box, c, margin))
+      if (!state) {
+        const side = primary ? 0 : proposals.findIndex((b) => free(b, 5))
+        if (side < 0) continue
+        state = { side, alpha: primary ? 1 : 0, blocked: 0, clear: moving ? 0 : 0.15 }
+        labels.set(node.key, state)
+      }
+      if (primary) state.side = 0
+      let box = proposals[state.side]!
+      let valid = primary || (count < limit && free(box, state.alpha > 0.4 ? 0 : 4))
+      if (!valid && state.alpha === 0 && count < limit && (!moving || state.blocked > 0.36)) {
+        const option = proposals.findIndex((b) => free(b, 5))
+        if (option >= 0) {
+          state.side = option
+          box = proposals[option]!
+          valid = true
+        }
+      }
+      state.blocked = valid ? 0 : state.blocked + dt
+      state.clear = valid ? state.clear + dt : 0
+      const visible =
+        primary ||
+        (valid
+          ? state.alpha > 0.4 || state.clear >= 0.085
+          : state.alpha > 0 && state.blocked < 0.085)
+      const target = visible ? 1 : 0
+      state.alpha = reduce.matches
+        ? valid
+          ? 1
+          : 0
+        : clamp(state.alpha + (visible ? 1 : -1) * dt * 6.4, 0, 1)
+      if (
+        !reduce.matches &&
+        (state.alpha !== target || (valid && !visible) || (!valid && state.alpha > 0))
+      )
+        animatingLabels = true
+      if (valid || state.alpha > 0.25) {
+        occupied.push(box)
+        count++
+      }
+      if (state.alpha <= 0) continue
+      if (state.alpha > 0.55) hits.push({ box, key: node.key })
+      ctx.globalAlpha = state.alpha
+      const lit = primary || node.key === hovered
+      ctx.fillStyle = lit ? '#0d3435f5' : '#092829de'
+      ctx.strokeStyle = legend(node) + (lit ? 'b2' : '35')
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.roundRect(box.x, box.y, w, h, 7)
       ctx.fill()
       ctx.stroke()
-      ctx.fillStyle = priority ? legend(node) : p.priority >= 400 ? '#effefb' : '#c2ddd9'
+      ctx.fillStyle = lit ? legend(node) : p.priority >= 400 ? '#effefb' : '#c2ddd9'
       ctx.textAlign = 'center'
       ctx.textBaseline = 'middle'
-      ctx.fillText(text, box.x + w / 2, box.y + h / 2 + 0.6)
+      // Snap the glyphs to physical pixels while the nodes move continuously.
+      ctx.fillText(text, snap(box.x + w / 2), snap(box.y + h / 2 + 0.6))
+      ctx.globalAlpha = 1
     }
   }
 
   function render(t: number) {
     if (!active || !visible || document.hidden) return
     if (!width || !height) return
-    if (!dirty && (!spin || reduce.matches) && settling < 0.001) {
+    if (
+      !dirty &&
+      (!spin || reduce.matches || hovered || pointer) &&
+      !animatingLabels &&
+      settling < 0.001
+    ) {
       frame = 0
       return
     }
     frame = requestAnimationFrame(render)
-    if (!dirty && last && t - last < 32) return
-    const dt = last ? Math.min(0.08, (t - last) / 1000) : 0.033
+    if (!dirty && last && t - last < (dragged || settling > 0.002 ? 15 : 30)) return
+    const dt = last ? clamp((t - last) / 1000, 0, 0.08) : 0.033
     last = t
     if (spin && !pointer && !hovered && !reduce.matches) {
       time += dt
       targetYaw += dt * 0.133
     }
-    const blend = reduce.matches ? 1 : 1 - Math.exp(-dt * 8.5)
+    const blend =
+      reduce.matches || (!spin && settling < 0.003) ? 1 : 1 - Math.exp(-dt * (dragged ? 19 : 9.8))
     yaw += (targetYaw - yaw) * blend
     pitch += (targetPitch - pitch) * blend
     zoom += (targetZoom - zoom) * blend
@@ -295,9 +347,13 @@ export function renderOrbit(
       const center = id === picked,
         near = next.adjacent.has(id)
       const degree = next.degree.get(id) ?? 0
-      const size =
-        (center ? (width < 560 ? 16 : 22) : near ? 11.35 : Math.min(8.85, 4.66 + degree * 0.4)) *
-        (id === hovered ? 1.24 : 1)
+      const size = center
+        ? width < 560
+          ? 16
+          : 22
+        : near
+          ? 11.35
+          : Math.min(8.85, 4.66 + degree * 0.4)
       const r = Math.max(3.2, size * k * Math.sqrt(zoom))
       places.set(id, {
         node,
@@ -305,7 +361,7 @@ export function renderOrbit(
         y: height / 2 + (v.y * cy + z * sy) * k * ry,
         z: d,
         r,
-        priority: id === hovered ? 2500 : center ? 1500 : (near ? 480 : 0) + degree * 3 + d * 6,
+        priority: center ? 10000 : (near ? 1000 : 0) + Math.min(360, degree * 3),
         alpha: center || near || id === hovered ? 1 : clamp(0.74 + d * 0.31, 0.29, 1),
       })
     }
@@ -320,9 +376,11 @@ export function renderOrbit(
     hits = []
     for (const p of points) if (p.node.key !== picked) bead(p)
     if (places.get(picked)) bead(places.get(picked)!)
-    const onstage = points.filter((p) => p.x > 3 && p.x < width - 3 && p.y > 0 && p.y < height)
-    const ordered = onstage.sort((a, b) => b.priority - a.priority)
-    annotate(ordered)
+    // Depth is used for painting spheres, never for breaking ties in the label layout.
+    const ordered = [...places.values()]
+      .filter((p) => p.x > 3 && p.x < width - 3 && p.y > 0 && p.y < height)
+      .sort((a, b) => b.priority - a.priority)
+    annotate(ordered, dt)
     hits.unshift(
       ...ordered.map(({ node, x, y, r }) => {
         const pad = Math.max(14, r + 3)
@@ -337,15 +395,43 @@ export function renderOrbit(
     if (!frame && visible && !document.hidden) frame = requestAnimationFrame(render)
   }
   function size() {
-    width = canvas.clientWidth
-    height = canvas.clientHeight
-    const ratio = Math.min(2, devicePixelRatio || 1, 2100 / (width || 1))
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight
+    if (!w || !h) return
+    const ratio = Math.min(2, devicePixelRatio || 1, 2100 / w)
+    if (
+      w === width &&
+      h === height &&
+      canvas.width === Math.round(ratio * w) &&
+      canvas.height === Math.round(ratio * h)
+    )
+      return
+    width = w
+    height = h
+    labels.clear()
     canvas.width = Math.round(width * ratio)
     canvas.height = Math.round(height * ratio)
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     cancelAnimationFrame(frame)
     frame = 0
-    request()
+    dirty = true
+    if (active && visible && !document.hidden) render(performance.now())
+  }
+  let hoverTimer = 0,
+    candidate = ''
+  function setHover(id: string, immediate = false) {
+    if (candidate === id && !immediate) return
+    window.clearTimeout(hoverTimer)
+    candidate = id
+    if (hovered === id) return
+    const apply = () => {
+      if (!active) return
+      hovered = id
+      describe(id)
+      request()
+    }
+    if (immediate) apply()
+    else hoverTimer = window.setTimeout(apply, id ? 64 : 98)
   }
   function at(e: PointerEvent) {
     const r = canvas.getBoundingClientRect(),
@@ -359,14 +445,12 @@ export function renderOrbit(
     if (e.button !== 0 || !e.isPrimary) return
     pointer = { x: e.clientX, y: e.clientY, yaw: targetYaw, pitch: targetPitch, id: e.pointerId }
     dragged = false
+    setHover('', true)
   }
   function move(e: PointerEvent) {
     if (!pointer || pointer.id !== e.pointerId) {
       const id = at(e)
-      if (id !== hovered) {
-        hovered = id
-        request()
-      }
+      if (e.pointerType !== 'touch') setHover(id)
       canvas.style.cursor = id ? 'pointer' : 'grab'
       return
     }
@@ -375,7 +459,6 @@ export function renderOrbit(
     if (!dragged && Math.hypot(dx, dy) < 6) return
     dragged = true
     if (!canvas.hasPointerCapture(e.pointerId)) canvas.setPointerCapture(e.pointerId)
-    hovered = ''
     canvas.style.cursor = 'grabbing'
     targetYaw = pointer.yaw + (dx / Math.max(1, width)) * 3.89
     targetPitch = clamp(pointer.pitch + (dy / Math.max(1, height)) * 2.43, -1.28, 1.28)
@@ -383,14 +466,14 @@ export function renderOrbit(
     request()
   }
   function leave() {
-    hovered = ''
+    setHover('', true)
     if (!dragged) pointer = undefined
     request()
   }
   function cancel() {
     pointer = undefined
     dragged = false
-    hovered = ''
+    setHover('', true)
     canvas.style.cursor = 'grab'
     request()
   }
@@ -458,6 +541,7 @@ export function renderOrbit(
     },
     dispose() {
       active = false
+      window.clearTimeout(hoverTimer)
       cancelAnimationFrame(frame)
       bounds.disconnect()
       visibility.disconnect()

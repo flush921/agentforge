@@ -21,6 +21,7 @@ import {
   resolved,
 } from '@/defense/core'
 import { unique } from '@/defense/retrieve'
+import { editKeyFor, hasForgeEdits } from '@/defense/forge-edits'
 import { pathFor } from './client'
 import { useViva, useProject, Status, Face, IconButton, To, Empty, Segments } from './shared'
 import { Citations, NoMaterials } from './evidence'
@@ -131,6 +132,7 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
   const linked = new Map(relations.map((e) => [e.from === selected ? e.to : e.from, e.relation]))
   const concept = topics.find((t) => t.key === selected)
   const q = qs.find((q) => selected === q.id)
+  const edit = q && hasForgeEdits(p) ? editKeyFor(q) : undefined
   const ref = refs.find((r) => selected === keyOf(r))
   const a = answers.find((a) => selected === a.id)
   const t = tasks.find((t) => selected === t.id)
@@ -346,9 +348,17 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
                 </div>
                 <h3>{q.question}</h3>
                 <p className="muted">{q.why}</p>
-                {q.check && (
-                  <div>
-                    <OpenLab check={q.check} />
+                {(q.check || edit) && (
+                  <div className="row wrap">
+                    {q.check && <OpenLab check={q.check} />}
+                    {edit && (
+                      <a
+                        className="link graph-edit"
+                        href={'#/' + pathFor(p.id, 'tasks', 'example-' + edit)}
+                      >
+                        看整改示范 <ArrowUpRight size={14} />
+                      </a>
+                    )}
                   </div>
                 )}
                 <Citations refs={q.refs} compact />

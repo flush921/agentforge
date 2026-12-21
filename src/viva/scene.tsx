@@ -77,7 +77,11 @@ function SceneDrawing({
                 <path
                   key={i}
                   d={
-                    'M' + (60 + i * 13.6) + ' ' + (108 - 58 * Math.sin((i / 44) * Math.PI)) + 'V278'
+                    'M' +
+                    (60 + i * 13.6).toFixed(1) +
+                    ' ' +
+                    (108 - 58 * Math.sin((i / 44) * Math.PI)).toFixed(3) +
+                    'V278'
                   }
                   stroke="#9e6039"
                   strokeWidth="5"
@@ -210,8 +214,8 @@ function SceneDrawing({
               ))}
               {Array.from({ length: 9 }, (_, i) => {
                 const a = (i / 9) * 2 * Math.PI,
-                  x = 360 + 215 * Math.cos(a),
-                  y = 190 + 129 * Math.sin(a)
+                  x = (360 + 215 * Math.cos(a)).toFixed(3),
+                  y = (190 + 129 * Math.sin(a)).toFixed(3)
                 return (
                   <g key={i}>
                     <path d={'M360 190L' + x + ' ' + y} stroke="#227a65" strokeWidth="3" />
@@ -275,12 +279,13 @@ export function Scene({
   const canvas = useRef<HTMLCanvasElement>(null)
   const manager = useRef<Stage | null>(null)
   const [quality, update] = useState<Quality>('loading')
-  const latest = useRef({ role, speaking, angle, choose, report })
+  const latest = useRef({ role, speaking, angle, choose, report, space })
   useEffect(() => {
-    latest.current = { role, speaking, angle, choose, report }
+    latest.current = { role, speaking, angle, choose, report, space }
     manager.current?.focus(role)
     manager.current?.speak(speaking)
-  }, [role, speaking, angle, choose, report])
+    if (space) manager.current?.display(space)
+  }, [role, speaking, angle, choose, report, space])
   useEffect(() => {
     manager.current?.angle(angle)
   }, [angle])
@@ -315,13 +320,13 @@ export function Scene({
           latest.current.role,
           (id) => latest.current.choose(id),
           fail,
-          space,
+          latest.current.space,
+          () => set('ready'),
         )
         manager.current = scene
         if (api) api.current = scene
         scene.angle(latest.current.angle)
         scene.speak(latest.current.speaking)
-        set('ready')
       })
       .catch(fail)
     return () => {
@@ -330,7 +335,7 @@ export function Scene({
       manager.current = null
       if (api) api.current = null
     }
-  }, [space, still, api])
+  }, [still, api])
   return (
     <div className={'live-model model-' + quality}>
       {(quality !== 'ready' || still) && <SceneDrawing space={space} role={role} choose={choose} />}

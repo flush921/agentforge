@@ -53,16 +53,16 @@ const forge: Card[] = [
   },
   {
     role: 'tech',
-    title: '同一条预测为什么记在两处？',
+    title: '同一道题，为什么走了两条路线？',
     question:
-      '我看了 metrics.ts，算对错用的是 includes，填矩阵用的是 minimum。能挑一条预测，逐行讲讲为什么要写成两套逻辑吗？',
-    why: '判分代码和展示矩阵的定义会影响读者对指标的理解。',
-    advice: '选择一条允许多个级别的记录，对照两个判断真正读到的值。',
+      '我注意到有道题，第一次走了 L4，第二次走了 L3。能带我对着这两次的记录，找找从哪一步开始不一样的吗？',
+    why: 'h2d08 两次预测不同。要区分记录能证明的结果和仍需排查的原因。',
+    advice: '从 h2d08 的两轮记录出发，说明如何对照输入、路由结果和执行过程。缺哪一步的记录就直说。',
     probes: [
-      '如果把允许的两个级别调换顺序，矩阵和命中数分别会变吗？',
-      '如果只让你改展示层，你会怎么展示这几次命中？',
+      '要是两次送给模型的内容完全一样，你会接着看哪里？',
+      '这两次都算命中。那你还会保存哪些信息，才能判断多走的那几步值不值得？',
     ],
-    refs: [r('code'), r('experiments'), r('paper')],
+    refs: [r('experiments'), r('experiments', 2), r('brief')],
   },
   {
     role: 'tech',
@@ -247,11 +247,13 @@ function more(p: Project): Card[] {
   return [
     {
       role: 'tech',
-      title: p0 ? '代码怎样接到界面？' : '异常时怎么恢复？',
+      title: p0 ? '演示中的哪一步用到了这段实现？' : '异常时怎么恢复？',
       question: p0
-        ? `在「${p0.file}」的${p0.label}，这段逻辑是被谁调用的？说一个正常输入，再说一个会让它出错的输入。`
+        ? `你们提交了「${p0.file}」。能拿刚才演示的一个操作，讲讲这部分在整个系统里做了什么，结果又交给了谁吗？`
         : engineering.probes[0]!,
-      why: '异常路径可以帮助评委判断实现是否经得起真实使用。',
+      why: p0
+        ? '把材料里的实现和演示中的操作对应起来，说明它在系统中承担的职责。'
+        : '异常路径可以帮助评委判断实现是否经得起真实使用。',
       advice: '从实际输入讲到返回值、捕获条件和用户能看到的结果。',
       probes: ['在这一步你们留了什么可用来定位问题的记录？', '现在复现一次，需要准备哪些条件？'],
       refs: p0 ? [refOf(p0)] : refs('失败 异常 降级 识别 触发'),
@@ -362,12 +364,26 @@ export function syncLocalSeats(p: Project) {
 }
 
 export function upgradeSample(p: Project) {
-  if (
-    p.sample !== 'forge' ||
-    !p.issues.some((q) => q.origin === 'example') ||
-    p.issues.some((q) => q.id.startsWith('panel-'))
-  )
+  if (p.sample !== 'forge' || !p.issues.some((q) => q.origin === 'example')) return p
+  if (p.issues.some((q) => q.id.startsWith('panel-'))) {
+    // Keep the original question for past answers. Only update an untouched sample card.
+    const previous = p.issues.find(
+      (q) =>
+        q.origin === 'example' &&
+        q.role === 'tech' &&
+        q.status === 'open' &&
+        q.title === '同一条预测为什么记在两处？' &&
+        q.question.startsWith('我看了 metrics.ts，算对错用的是 includes') &&
+        !p.answers.some((a) => a.issue === q.id) &&
+        !p.tasks.some((t) => t.issue === q.id),
+    )
+    const updated = forge[2]!
+    if (previous && updated.refs.every((r) => locate(p.documents, r))) {
+      Object.assign(previous, updated)
+      syncLocalSeats(p)
+    }
     return p
+  }
   const notes = p.issues.filter((q) => q.origin === 'team')
   const base = p.issues
     .filter((q) => q.origin !== 'team')

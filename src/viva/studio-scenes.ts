@@ -92,7 +92,13 @@ function island(parent: T.Group, s: Shop, mini: boolean) {
     halo(parent, s, [0, -0.048, 0], 5.368, 0.035, '#fff6de')
     contact(parent, s, [0, -0.88, 0.31], 14.6, 13, 0.37)
   } else {
-    s.cyl(parent, '#ba825c', [0, -0.36, 0], 14, 0.5)
+    // Continue the carpet beyond the dais in the wide-angle and high shots.
+    s.cyl(parent, '#234c49', [0, -0.38, 0], 17, 0.5)
+    s.cyl(parent, '#246459', [0, -0.105, 0], 8.5, 0.075)
+    halo(parent, s, [0, -0.061, 0], 5.87, 0.024, warm)
+    halo(parent, s, [0, -0.056, 0], 6.03, 0.018, '#95c8af')
+    halo(parent, s, [0, -0.058, 0], 7.29, 0.028, '#267864')
+    arc(parent, s, '#183e3b', 9.4, 9, -0.24, -2.36, 2.36, 0.26)
   }
   s.cyl(parent, '#ebd3aa', [0, -0.082, 0], 5.35, 0.13)
   halo(parent, s, [0, -0.006, 0], 5.02, 0.014, warm)
@@ -159,10 +165,10 @@ export function auditorium(scene: T.Scene, s: Shop, mini: boolean) {
   veneer(s, ['#f5c780', '#cc8c58', '#854a31'])
   veneer(s, ['#e2ae75', '#cb8a55'], true)
   // Walnut acoustic fins set into a curved double wall. The cutaway stays open to the audience.
-  const span = mini ? 1.49 : 2.1
+  const span = mini ? 1.49 : 2.14
   arc(room, s, deep, 5.26, mini ? 3.3 : 6, 0, -span, span, 0.254)
   arc(room, s, oak, 5.295, 0.095, mini ? 3.3 : 6, -span, span, 0.376)
-  arc(room, s, light, 5.05, 0.044, mini ? 3.25 : 5.93, -span, span, 0.149)
+  arc(room, s, light, 5.011, 0.044, mini ? 3.229 : 5.911, -span + 0.028, span - 0.028, 0.103)
   for (const side of [-1, 1]) {
     const wing = s.group(room)
     const amount = mini ? 20 : 33
@@ -185,14 +191,37 @@ export function auditorium(scene: T.Scene, s: Shop, mini: boolean) {
     s.box(sconce, warm, [0, h, -4.65], [0.131, 1.28, 0.139], 0.047)
     s.cyl(sconce, light, [0, h, -4.53], 0.093, 1.085).castShadow = false
     for (const sign of [-1, 1]) s.cyl(sconce, warm, [0, h + sign * 0.553, -4.53], 0.121, 0.106)
-    const wingOuter = s.group(room)
-    wingOuter.rotation.y = -side * 1.04
-    arc(wingOuter, s, '#f5e6c7', 5.38, 2.99, 0, -0.49, 0.49, 0.15)
-    arc(wingOuter, s, warm, 5.399, 0.045, 2.77, -0.49, 0.49, 0.11)
-    arc(wingOuter, s, emerald, 5.405, 1.28, 0.23, -0.49, 0.49, 0.09)
-    for (let i = 0; i < 5; i++) {
-      const t = i - 2
-      s.stem(wingOuter, warm, [t * 0.223, 1.069, -5.42], [t * 0.223, 0.67, -5.42], 0.019)
+    if (mini) {
+      // A continuous edge made of stacked bands. The old nested sectors shared
+      // their end caps, so the front-facing section flickered at the cut line.
+      const skin = s.group(room)
+      skin.rotation.y = -side * 1.04
+      let height = 0
+      for (const [finish, thickness, radius] of [
+        [deep, 0.215, 5.345],
+        [warm, 0.04, 5.36],
+        [emerald, 1.238, 5.35],
+        [warm, 0.036, 5.356],
+        ['#f5e6c7', 1.226, 5.342],
+        [warm, 0.047, 5.36],
+        ['#f5e6c7', 0.184, 5.342],
+      ] as const) {
+        arc(skin, s, finish, radius, thickness, height, -0.482, 0.482, radius - 5.264)
+        height += thickness
+      }
+      for (let i = -2; i <= 2; i++)
+        s.stem(skin, warm, [i * 0.212, 1.051, -5.365], [i * 0.212, 0.647, -5.365], 0.018)
+      // Wrap the edge in one rounded stile rather than overlaying front plates.
+      const edge = s.group(room)
+      edge.rotation.y = -side * 1.506
+      s.box(edge, deep, [0, 1.624, -5.153], [0.219, 3.248, 0.492], 0.073)
+      s.box(edge, oak, [0, 3.267, -5.153], [0.238, 0.098, 0.517], 0.039)
+      s.box(edge, warm, [side * 0.114, 1.62, -5.152], [0.026, 3.083, 0.064], 0.011)
+    } else {
+      const wallEnd = s.group(room)
+      wallEnd.rotation.y = -side * span
+      s.box(wallEnd, oak, [0, 2.99, -5.133], [0.242, 6.08, 0.35], 0.05)
+      s.box(wallEnd, light, [side * 0.128, 3.04, -5.148], [0.036, 5.92, 0.056], 0.014)
     }
     fern(room, s, [side * 3.93, 0.01, -1.63], 1.24)
     fern(room, s, [side * 4.48, 0.01, 0.31], 0.76)
@@ -318,8 +347,8 @@ export function auditorium(scene: T.Scene, s: Shop, mini: boolean) {
       const railing = s.group(room)
       railing.rotation.y = side * 0.47
       const offset = side < 0 ? 1.4 : -2.85
-      arc(railing, s, '#116258', 5.095, 0.286, -0.026, offset, offset + 1.45, 0.139)
-      arc(railing, s, warm, 5.119, 0.045, 0.252, offset, offset + 1.45, 0.173)
+      arc(railing, s, '#116258', 5.095, 0.283, -0.026, offset, offset + 1.45, 0.139)
+      arc(railing, s, warm, 5.119, 0.045, 0.257, offset, offset + 1.45, 0.173)
     }
   }
   batchStatic(room, s)

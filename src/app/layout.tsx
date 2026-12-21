@@ -6,6 +6,9 @@ import '@/viva/room.css'
 import '@/viva/team.css'
 import '@/viva/gallery.css'
 import '@/viva/analysis-board.css'
+import '@/viva/forge-edits.css'
+import '@/viva/celadon.css'
+import '@/viva/lake.css'
 
 export const metadata: Metadata = {
   title: '问辩 · AI 项目预答辩',

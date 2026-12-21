@@ -33,6 +33,7 @@ import {
 import { Login } from './account'
 import { Citations } from './evidence'
 import { tasks } from './team'
+import { hasForgeEdits } from '@/defense/forge-edits'
 import { SourceLink } from './project'
 import { ChangeReview } from './changes'
 
@@ -353,8 +354,16 @@ export function Report() {
                 </span>
               </a>
             ))}
-            <a className="link" href={'#/' + pathFor(p.id, 'tasks')}>
-              团队整改
+            {!p.tasks.length && hasForgeEdits(p) && (
+              <a className="row task-jump" href={'#/' + pathFor(p.id, 'tasks', 'example')}>
+                <span className="flex1">
+                  查看 3 份整改示范稿<small> · 不计入报告</small>
+                </span>
+                <ArrowRight size={16} />
+              </a>
+            )}
+            <a className="link" href={'#/' + pathFor(p.id, 'tasks', 'board')}>
+              我的整改看板
               <ArrowRight size={16} />
             </a>
           </section>

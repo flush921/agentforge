@@ -20,6 +20,8 @@ export function OrbitView({
   const element = useRef<HTMLCanvasElement>(null)
   const engine = useRef<OrbitController | undefined>(undefined)
   const [spin, rotate] = useState(false)
+  const [hovered, describe] = useState('')
+  const hint = nodes.find((node) => node.key === hovered)
   const [scale, zoom] = useState(1)
   const [query, search] = useState('')
   const [fold, expand] = useState<OrbitKind>()
@@ -32,8 +34,13 @@ export function OrbitView({
   }, [selected, choose, fallback])
   useEffect(() => {
     const el = element.current!
-    const world = renderOrbit(el, nodes, links, latest.current.selected, (id) =>
-      latest.current.choose(id),
+    const world = renderOrbit(
+      el,
+      nodes,
+      links,
+      latest.current.selected,
+      (id) => latest.current.choose(id),
+      describe,
     )
     if (!world) {
       latest.current.fallback()
@@ -145,7 +152,13 @@ export function OrbitView({
       <div className="orbit-tools">
         <small>
           <Move size={14} />
-          {nodes.length > 72 ? '显示中心附近的 72 个节点' : '拖动旋转 · 点选聚焦'}
+          <b className="clip" title={hint?.title}>
+            {hint
+              ? orbitLegend[hint.kind].title + ' · ' + hint.title
+              : nodes.length > 72
+                ? '显示中心附近的 72 个节点'
+                : '拖动旋转 · 点选聚焦'}
+          </b>
         </small>
         <div>
           <button

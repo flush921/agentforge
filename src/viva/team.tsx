@@ -16,6 +16,8 @@ import {
   ArrowRight,
 } from 'lucide-react'
 import { type Task } from '@/defense/core'
+import { hasForgeEdits } from '@/defense/forge-edits'
+import { CompletedEdits } from './forge-edits'
 import { projectAreas, type ActiveMembers } from '@/defense/presence'
 import {
   Field,
@@ -79,12 +81,12 @@ function Invite() {
     </Modal>
   )
 }
-export function TaskForm({ issue }: { issue?: string }) {
+export function TaskForm({ issue, preset }: { issue?: string; preset?: string }) {
   const { show, run, state, busy, notify } = useViva()
   const p = useProject()
   const seed = p.issues.find((q) => q.id === issue)
   const [subject, choose] = useState(issue ?? '')
-  const [title, edit] = useState(seed?.advice.slice(0, 160) ?? '')
+  const [title, edit] = useState(preset ?? seed?.advice.slice(0, 160) ?? '')
   const [owner, assign] = useState(state.actor.id)
   return (
     <Modal title="新建整改任务" width={510}>
@@ -292,19 +294,38 @@ export function Tasks({ active }: { active?: ActiveMembers['active'] }) {
         : t.state === 'verify' && (t.owner !== actor.id || p.members.length === 1)),
   )
   const selected = p.tasks.find((t) => t.id === route.item)
+  const examples = hasForgeEdits(p)
+  const initial = route.item?.startsWith('example-') ? route.item.slice(8) : undefined
+  const exampleOpen =
+    examples && (route.item === 'example' || !!initial || (!route.item && !p.tasks.length))
   return (
     <div className="stack">
       {selected && <TaskDetails key={selected.id} task={selected} />}
       <div className="review-head">
         <div>
           <h2>团队整改</h2>
-          <p>
-            已完成 {p.tasks.filter((t) => t.state === 'done').length} / {p.tasks.length} 项 ·
-            多人项目由另一位队友复核
-          </p>
+          {exampleOpen ? (
+            <p>查看三份已复核的示范稿，逐条对照原文与改动。</p>
+          ) : (
+            <p>
+              已完成 {p.tasks.filter((t) => t.state === 'done').length} / {p.tasks.length} 项 ·
+              多人项目由另一位队友复核
+            </p>
+          )}
         </div>
-        <div className="row">
-          {owned && (
+        <div className="row wrap task-view">
+          {examples && (
+            <Segments<'example' | 'board'>
+              label="整改视图"
+              items={[
+                ['example', '已完成示范'],
+                ['board', '我的看板' + (p.tasks.length ? ' · ' + p.tasks.length : '')],
+              ]}
+              choose={(v) => go(pathFor(p.id, 'tasks', v))}
+              value={exampleOpen ? 'example' : 'board'}
+            />
+          )}
+          {!exampleOpen && owned && (
             <button
               type="button"
               className="btn"
@@ -320,161 +341,174 @@ export function Tasks({ active }: { active?: ActiveMembers['active'] }) {
           </button>
         </div>
       </div>
-      <div className="row apart wrap">
-        <Segments
-          label="任务范围"
-          items={[
-            ['all', '全部任务'],
-            ['mine', '我负责的'],
-            ['review', '等我复核'],
-          ]}
-          choose={filter}
-          value={view}
+      {exampleOpen ? (
+        <CompletedEdits
+          key={initial}
+          initial={initial}
+          create={(item) => show(<TaskForm issue={item.issue} preset={item.action} />)}
         />
-        <button className="link" disabled={busy} onClick={refresh}>
-          <RefreshCw size={15} />
-          同步进度
-        </button>
-      </div>
-      <div className="kanban">
-        {states.map(([status, Icon]) => {
-          const pending = tasksHere.filter((t) => t.state === status)
-          return (
-            <div key={status} className={'board-col ' + status}>
-              <h4 className="row">
-                <Icon size={17} />
-                {tasks[status]}
-                <span>{pending.length}</span>
-              </h4>
-              {pending.map((t) => (
-                <a key={t.id} href={'#/' + pathFor(p.id, 'tasks', t.id)}>
-                  <div className="row apart">
-                    <small>
-                      材料 V{t.revision} · {fmt(t.at)}
-                    </small>
-                    <ChevronRight size={16} />
-                  </div>
-                  <p>{t.title}</p>
-                  <div className="row apart">
-                    <span className="row">
-                      <Avatar
-                        size={24}
-                        name={p.members.find((m) => m.id === t.owner)?.name ?? '？'}
-                      />
-                      {p.members.find((m) => m.id === t.owner)?.name}
-                    </span>
-                    {t.verified ? (
-                      <span className="green">{t.verified.solo ? '单人自查' : '同伴复核'}</span>
-                    ) : (
-                      <span className="row">
-                        <MessageSquareText size={15} />
-                        {t.notes.length}
-                      </span>
-                    )}
-                  </div>
-                </a>
-              ))}
-              {!pending.length && (
-                <div className="zero-col">
-                  {status === 'todo' && view === 'all' ? (
-                    <button className="link" onClick={() => show(<TaskForm />)}>
-                      <Plus size={16} />
-                      添加任务
-                    </button>
-                  ) : status === 'done' ? (
-                    '复核后移到这里'
-                  ) : (
-                    '暂无任务'
+      ) : (
+        <>
+          <div className="row apart wrap">
+            <Segments
+              label="任务范围"
+              items={[
+                ['all', '全部任务'],
+                ['mine', '我负责的'],
+                ['review', '等我复核'],
+              ]}
+              choose={filter}
+              value={view}
+            />
+            <button className="link" disabled={busy} onClick={refresh}>
+              <RefreshCw size={15} />
+              同步进度
+            </button>
+          </div>
+          <div className="kanban">
+            {states.map(([status, Icon]) => {
+              const pending = tasksHere.filter((t) => t.state === status)
+              return (
+                <div key={status} className={'board-col ' + status}>
+                  <h4 className="row">
+                    <Icon size={17} />
+                    {tasks[status]}
+                    <span>{pending.length}</span>
+                  </h4>
+                  {pending.map((t) => (
+                    <a key={t.id} href={'#/' + pathFor(p.id, 'tasks', t.id)}>
+                      <div className="row apart">
+                        <small>
+                          材料 V{t.revision} · {fmt(t.at)}
+                        </small>
+                        <ChevronRight size={16} />
+                      </div>
+                      <p>{t.title}</p>
+                      <div className="row apart">
+                        <span className="row">
+                          <Avatar
+                            size={24}
+                            name={p.members.find((m) => m.id === t.owner)?.name ?? '？'}
+                          />
+                          {p.members.find((m) => m.id === t.owner)?.name}
+                        </span>
+                        {t.verified ? (
+                          <span className="green">{t.verified.solo ? '单人自查' : '同伴复核'}</span>
+                        ) : (
+                          <span className="row">
+                            <MessageSquareText size={15} />
+                            {t.notes.length}
+                          </span>
+                        )}
+                      </div>
+                    </a>
+                  ))}
+                  {!pending.length && (
+                    <div className="zero-col">
+                      {status === 'todo' && view === 'all' ? (
+                        <button className="link" onClick={() => show(<TaskForm />)}>
+                          <Plus size={16} />
+                          添加任务
+                        </button>
+                      ) : status === 'done' ? (
+                        '复核后移到这里'
+                      ) : (
+                        '暂无任务'
+                      )}
+                    </div>
                   )}
                 </div>
-              )}
-            </div>
-          )
-        })}
-      </div>
-      <div className="roster">
-        <section className="card padded stack">
-          <h3 className="row">
-            <Users size={18} />
-            项目成员 · {p.members.length}
-            {active && p.members.length > 1 && <span className="chip">{active.length} 人在线</span>}
-          </h3>
-          {p.members.map((m) => {
-            const area = active?.find((x) => x.id === m.id)?.area
-            return (
-              <div className="row" key={m.id}>
-                <Avatar name={m.name} size={36} />
-                <div className="flex1">
-                  <h4>
-                    {m.name}
-                    {actor.id === m.id ? '（我）' : ''}
-                    {area && p.members.length > 1 && (
-                      <small className="active-area">{projectAreas[area]}</small>
-                    )}
-                  </h4>
-                  <small>
-                    {p.answers.filter((a) => a.by === m.id).length} 轮回答 ·{' '}
-                    {p.tasks.filter((t) => t.owner === m.id && t.state !== 'done').length} 个待办
-                  </small>
-                </div>
-                {p.creator === m.id ? (
-                  <span className="chip gray">创建者</span>
-                ) : owned ? (
-                  <IconButton
-                    label={'移除 ' + m.name}
-                    icon={UserMinus}
-                    onClick={() =>
-                      show(
-                        <Confirm
-                          title="移除项目成员？"
-                          yes="确认移除"
-                          danger
-                          perform={() => run({ op: 'revoke', user: m.id })}
-                        >
-                          「{m.name}
-                          」会失去项目访问权限。已有任务将转交给你，尚未使用的邀请码也会撤销。
-                        </Confirm>,
-                      )
-                    }
-                  />
-                ) : null}
-              </div>
-            )
-          })}
-          {p.members.length > 1 && (
-            <small>在线状态显示近 30 秒打开的项目页，仅团队可见，不同步未提交的回答。</small>
-          )}
-          {actor.guest && (
-            <button className="link" onClick={() => show(<Login register />)}>
-              注册保留记录，邀请同伴
-              <ArrowRight size={16} />
-            </button>
-          )}
-          <a className="link" href={'#/' + pathFor(p.id, 'overview')}>
-            从评审问题中挑选任务
-            <ArrowRight size={16} />
-          </a>
-        </section>
-        <section className="card padded stack">
-          <h3 className="row">
-            <ClipboardCheck size={18} />
-            项目动态
-          </h3>
-          <div className="timeline activity">
-            {p.activity.map((e, i) => (
-              <div key={i}>
-                <div className="row apart">
-                  <strong>
-                    {e.by} · {e.event}
-                  </strong>
-                  <small>{fmt(e.at)}</small>
-                </div>
-                <p>{e.detail}</p>
-              </div>
-            ))}
+              )
+            })}
           </div>
-        </section>
-      </div>
+          <div className="roster">
+            <section className="card padded stack">
+              <h3 className="row">
+                <Users size={18} />
+                项目成员 · {p.members.length}
+                {active && p.members.length > 1 && (
+                  <span className="chip">{active.length} 人在线</span>
+                )}
+              </h3>
+              {p.members.map((m) => {
+                const area = active?.find((x) => x.id === m.id)?.area
+                return (
+                  <div className="row" key={m.id}>
+                    <Avatar name={m.name} size={36} />
+                    <div className="flex1">
+                      <h4>
+                        {m.name}
+                        {actor.id === m.id ? '（我）' : ''}
+                        {area && p.members.length > 1 && (
+                          <small className="active-area">{projectAreas[area]}</small>
+                        )}
+                      </h4>
+                      <small>
+                        {p.answers.filter((a) => a.by === m.id).length} 轮回答 ·{' '}
+                        {p.tasks.filter((t) => t.owner === m.id && t.state !== 'done').length}{' '}
+                        个待办
+                      </small>
+                    </div>
+                    {p.creator === m.id ? (
+                      <span className="chip gray">创建者</span>
+                    ) : owned ? (
+                      <IconButton
+                        label={'移除 ' + m.name}
+                        icon={UserMinus}
+                        onClick={() =>
+                          show(
+                            <Confirm
+                              title="移除项目成员？"
+                              yes="确认移除"
+                              danger
+                              perform={() => run({ op: 'revoke', user: m.id })}
+                            >
+                              「{m.name}
+                              」会失去项目访问权限。已有任务将转交给你，尚未使用的邀请码也会撤销。
+                            </Confirm>,
+                          )
+                        }
+                      />
+                    ) : null}
+                  </div>
+                )
+              })}
+              {p.members.length > 1 && (
+                <small>在线状态显示近 30 秒打开的项目页，仅团队可见，不同步未提交的回答。</small>
+              )}
+              {actor.guest && (
+                <button className="link" onClick={() => show(<Login register />)}>
+                  注册保留记录，邀请同伴
+                  <ArrowRight size={16} />
+                </button>
+              )}
+              <a className="link" href={'#/' + pathFor(p.id, 'overview')}>
+                从评审问题中挑选任务
+                <ArrowRight size={16} />
+              </a>
+            </section>
+            <section className="card padded stack">
+              <h3 className="row">
+                <ClipboardCheck size={18} />
+                项目动态
+              </h3>
+              <div className="timeline activity">
+                {p.activity.map((e, i) => (
+                  <div key={i}>
+                    <div className="row apart">
+                      <strong>
+                        {e.by} · {e.event}
+                      </strong>
+                      <small>{fmt(e.at)}</small>
+                    </div>
+                    <p>{e.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+        </>
+      )}
     </div>
   )
 }

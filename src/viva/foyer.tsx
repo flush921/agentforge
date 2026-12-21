@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -12,6 +12,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Play,
+  Pause,
   LoaderCircle,
 } from 'lucide-react'
 import { examples, judge, judges, type Role } from '@/defense/core'
@@ -22,6 +23,8 @@ import { useActions } from './import'
 import { pathFor, type Tab } from './client'
 import { Journey } from './journey'
 import { Scene } from './scene'
+import { Landscape } from './landscape'
+import { LensFilters } from './glass-light'
 
 const modes = [
   ['hall', '答辩厅', Box, 'room', '走进答辩厅'],
@@ -30,7 +33,7 @@ const modes = [
 ] as const
 const profile = {
   data: '你们刚刚演示的数字，我能从哪条原始记录算出来？',
-  tech: '能用一次具体的输入，带我走一遍代码吗？',
+  tech: '刚才演示的这一步，系统是怎么决定接下来做什么的？',
   product: '以前这个人怎么做？用了你们的产品，他少走了哪一步？',
 }
 function Meet({ role, title, open }: { role: Role; title: string; open: (r: Role) => void }) {
@@ -54,15 +57,128 @@ function Meet({ role, title, open }: { role: Role; title: string; open: (r: Role
     </Modal>
   )
 }
+// The clock advances only while the exhibit is actually visible. Dragging or
+// picking a view restarts its reading time. A manual pause lasts for the visit.
+function useShowcase(ready: boolean) {
+  const [space, switchSpace] = useState<Space>('hall')
+  const [intent, setIntent] = useState<boolean>()
+  const [reduced, reduce] = useState(false)
+  const auto = intent ?? !reduced
+  const region = useRef<HTMLDivElement>(null)
+  const arc = useRef<SVGCircleElement>(null)
+  const elapsed = useRef(0)
+  const reset = () => {
+    elapsed.current = 0
+    if (arc.current) arc.current.style.strokeDashoffset = '100'
+  }
+  useEffect(() => {
+    const media = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const change = () => reduce(media.matches)
+    const frame = requestAnimationFrame(change)
+    media.addEventListener('change', change)
+    return () => {
+      cancelAnimationFrame(frame)
+      media.removeEventListener('change', change)
+    }
+  }, [])
+  useEffect(() => {
+    const el = region.current
+    if (!el || !auto || !ready) return
+    let visible = false,
+      held = false,
+      frame = 0,
+      last = 0
+    const interval = space === 'hall' ? 8400 : 6700
+    const tick = (now: number) => {
+      if (!visible || document.hidden) {
+        frame = 0
+        return
+      }
+      if (last && now - last < 31) {
+        frame = requestAnimationFrame(tick)
+        return
+      }
+      const dt = last ? Math.max(0, Math.min(130, now - last)) : 0
+      last = now
+      const focused = document.activeElement
+      if (
+        !held &&
+        !document.querySelector('dialog[open]') &&
+        !(focused && el.contains(focused) && focused.matches(':focus-visible:not(.showcase-play)'))
+      ) {
+        elapsed.current += dt
+        if (arc.current)
+          arc.current.style.strokeDashoffset = String(
+            Math.max(0, 100 * (1 - elapsed.current / interval)),
+          )
+        if (elapsed.current >= interval) {
+          reset()
+          switchSpace(modes[(modes.findIndex((x) => x[0] === space) + 1) % modes.length]![0])
+          return
+        }
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    const sync = () => {
+      cancelAnimationFrame(frame)
+      last = 0
+      if (visible && !document.hidden) frame = requestAnimationFrame(tick)
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        visible = (entries[0]?.intersectionRatio ?? 0) > 0.21
+        sync()
+      },
+      { threshold: [0, 0.22] },
+    )
+    const down = (event: PointerEvent) => {
+      if ((event.target as Element).closest('.showcase-play')) return
+      held = true
+      reset()
+    }
+    const up = () => {
+      held = false
+    }
+    observer.observe(el)
+    el.addEventListener('pointerdown', down, true)
+    window.addEventListener('pointerup', up, true)
+    window.addEventListener('pointercancel', up, true)
+    window.addEventListener('blur', up)
+    document.addEventListener('visibilitychange', sync)
+    return () => {
+      cancelAnimationFrame(frame)
+      observer.disconnect()
+      el.removeEventListener('pointerdown', down, true)
+      window.removeEventListener('pointerup', up, true)
+      window.removeEventListener('pointercancel', up, true)
+      window.removeEventListener('blur', up)
+      document.removeEventListener('visibilitychange', sync)
+    }
+  }, [auto, space, ready])
+  return {
+    region,
+    arc,
+    auto,
+    toggle: () => setIntent(!auto),
+    space,
+    selectSpace: (v: Space) => {
+      reset()
+      switchSpace(v)
+    },
+  }
+}
+
 export function Foyer() {
   const { state, run, busy, show } = useViva()
   const { create } = useActions()
   const scene = useRef<Stage | null>(null)
-  const [space, switchSpace] = useState<Space>('hall')
   const [quality, qualityTo] = useState<keyof typeof qualityLabel>('loading')
   const [selected, setProject] = useState('forge')
   const [role, select] = useState<Role>('data')
   const [entering, enter] = useState(false)
+  const { region, arc, auto, toggle, space, selectSpace } = useShowcase(
+    !busy && !entering && quality !== 'loading',
+  )
   const own = state.projects.find((x) => x.id === selected)
   const sample = examples.find((e) => e.id === selected) ?? examples[0]!
   const title = own?.title ?? sample.title
@@ -92,6 +208,8 @@ export function Foyer() {
   return (
     <div className="foyer">
       <section className={'panorama view-' + space}>
+        <LensFilters />
+        <Landscape />
         <div className="foyer-intro">
           <div className="foyer-eyebrow">
             <i /> AI 项目预答辩
@@ -159,14 +277,20 @@ export function Foyer() {
             <span className="fee-mode">{state.live ? '可选 AI 深度评审' : '本地评审'}</span>
           </div>
         </div>
-        <div className="model-gallery">
+        <div
+          className="model-gallery"
+          ref={region}
+          aria-label="三维展台"
+          role="region"
+          aria-roledescription="轮播"
+        >
           <div className="model-sun" />
           <div className="model-map" />
           <div className="model-ring">
             <i />
             <i />
           </div>
-          <div className="model-field" key={space}>
+          <div className="model-field">
             <Scene space={space} choose={meet} role={role} report={qualityTo} api={scene} />
           </div>
           {quality === 'ready' && (
@@ -223,12 +347,55 @@ export function Foyer() {
                 key={key}
                 type="button"
                 aria-pressed={space === key}
-                onClick={() => switchSpace(key)}
+                onClick={() => selectSpace(key)}
               >
                 <Icon size={16} />
                 {title}
               </button>
             ))}
+            <button
+              className="showcase-play"
+              type="button"
+              aria-label={auto ? '暂停场景轮播' : '播放场景轮播'}
+              title={auto ? '暂停轮播' : '继续轮播'}
+              onClick={toggle}
+            >
+              <svg
+                width="32"
+                height="32"
+                viewBox="0 0 32 32"
+                className="duration-ring"
+                aria-hidden="true"
+              >
+                <circle
+                  cx="16"
+                  cy="16"
+                  r="13.2"
+                  stroke="currentColor"
+                  opacity=".16"
+                  strokeWidth="1.55"
+                  fill="none"
+                />
+                <circle
+                  ref={arc}
+                  cx="16"
+                  cy="16"
+                  r="13.2"
+                  stroke="currentColor"
+                  fill="none"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  pathLength="100"
+                  strokeDasharray="100"
+                  strokeDashoffset="100"
+                />
+              </svg>
+              {auto ? (
+                <Pause size={12} strokeWidth={2.7} fill="currentColor" />
+              ) : (
+                <Play size={12} fill="currentColor" />
+              )}
+            </button>
           </div>
         </div>
       </section>

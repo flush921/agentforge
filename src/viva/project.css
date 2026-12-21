@@ -1316,7 +1316,17 @@ a.crumb:hover,
   border-top: 1px solid #dbfff41c;
   color: #cfebe3;
 }
+.orbit-tools small > b {
+  font-weight: 500;
+  min-width: 0;
+}
+.orbit-tools small > svg,
+.orbit-tools > div {
+  flex-shrink: 0;
+}
 .orbit-tools small {
+  min-width: 0;
+  padding-right: 12px;
   color: #a0c5be;
   font-size: 12px;
   gap: 7px;

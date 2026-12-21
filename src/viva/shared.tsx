@@ -67,7 +67,30 @@ export function Logo() {
   return (
     <a className="brand" href="#/home" aria-label="问辩工作台">
       <svg width="40" height="40" viewBox="0 0 44 44" fill="none" aria-hidden="true">
-        <rect width="44" height="44" rx="14" fill="currentColor" />
+        <defs>
+          <linearGradient id="wenbian-stone" x1="0" x2=".76" y1="0" y2="1">
+            <stop stopColor="#54b69f" />
+            <stop offset=".36" stopColor="#158571" />
+            <stop offset=".76" stopColor="#064b42" />
+            <stop offset="1" stopColor="#0c6358" />
+          </linearGradient>
+          <linearGradient id="wenbian-edge" x1=".23" y1="0" x2=".68" y2="1">
+            <stop stopColor="#effffb" stopOpacity=".9" />
+            <stop offset=".55" stopColor="#69e4cb" stopOpacity=".15" />
+            <stop offset="1" stopColor="#b9ffe1" stopOpacity=".68" />
+          </linearGradient>
+        </defs>
+        <rect width="44" height="44" rx="14" fill="url(#wenbian-stone)" />
+        <rect
+          x="1.45"
+          y="1.45"
+          width="41.1"
+          height="41.1"
+          rx="12.8"
+          fill="none"
+          stroke="url(#wenbian-edge)"
+        />
+        <path d="M4 18Q7 2 20 3 H29 Q5 7 4 18" fill="white" opacity=".22" />
         <g strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.65">
           <path
             d="M8.5 16V26L22 32.5 35.5 26V16M13.5 11.5V19.3L22 23.5 30.5 19.3V11.5"
@@ -75,7 +98,8 @@ export function Logo() {
           />
           <path d="M22 23V32" stroke="#f9faed" />
         </g>
-        <circle cx="22" cy="12.5" r="3.65" fill="#ffd38c" />
+        <circle cx="22" cy="12.5" r="3.65" fill="#ffdaa1" />
+        <circle cx="21.2" cy="11.3" r="1.65" fill="#fff9de" />
       </svg>
       <span>问辩</span>
     </a>

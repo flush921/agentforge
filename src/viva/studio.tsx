@@ -32,6 +32,7 @@ import {
 import { initial, request, routeOf } from './client'
 import { Login, Help, Profile } from './account'
 import { Home, Projects } from './home'
+import { GlassLight } from './glass-light'
 import dynamic from 'next/dynamic'
 const opening = () => (
   <div className="working">
@@ -310,6 +311,7 @@ export function Studio() {
   )
   return (
     <context.Provider value={{ state, run, busy, show, notice, notify, refresh, route }}>
+      <GlassLight />
       <Header />
       {busy && <div className="loading-line" />}
       <main className="frame main">

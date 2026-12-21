@@ -8,6 +8,7 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { resolved, type SessionProject } from '@/defense/core'
+import { hasForgeEdits } from '@/defense/forge-edits'
 import { pathFor, type Tab } from './client'
 
 export const routeSteps = [
@@ -32,7 +33,9 @@ function progress(p: SessionProject, tab: Tab) {
     case 'tasks':
       return p.tasks.length
         ? p.tasks.filter((x) => x.state !== 'done').length + ' 项待办'
-        : '分工与复核'
+        : hasForgeEdits(p)
+          ? '查看整改示范'
+          : '分工与复核'
     case 'report':
       return p.answers.length ? p.answers.length + ' 轮记录' : '查看进展'
   }
