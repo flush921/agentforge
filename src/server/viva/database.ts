@@ -1,4 +1,5 @@
 import 'server-only'
+import { board, campusSnapshot, initializeCampus, removePublic } from './campus'
 import { upgradeSample } from '@/defense/panel'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync } from 'node:fs'
@@ -6,13 +7,11 @@ import path from 'node:path'
 import { randomBytes, scrypt, timingSafeEqual, createHash } from 'node:crypto'
 import {
   VivaError,
-  examples,
   newId,
   resolved,
   type Actor,
   type Person,
   type Project,
-  type Post,
   type Snapshot,
   type SessionProject,
   type Summary,
@@ -37,6 +36,7 @@ export function openDatabase(filename: string) {
  CREATE TABLE IF NOT EXISTS comments(id TEXT PRIMARY KEY,post TEXT NOT NULL, uid TEXT NOT NULL REFERENCES people(id), body TEXT NOT NULL, created INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS by_post ON comments(post,created);
  `)
+  initializeCampus(db)
   return db
 }
 let database: DB | undefined
@@ -225,15 +225,10 @@ export function personChange(db: DB, p: Project, user: string, a: Actor) {
       }
     }
 }
-function cleanPost(db: DB, id: string) {
-  db.prepare('DELETE FROM cases WHERE id=?').run(id)
-  db.prepare('DELETE FROM comments WHERE post=?').run(id)
-  db.prepare('DELETE FROM stars WHERE post=?').run(id)
-}
 export function archive(db: DB, p: Project, a: Actor) {
   ownerOf(a, p)
   const post = db.prepare('SELECT id FROM cases WHERE pid=?').get(p.id)
-  if (post) cleanPost(db, String(post.id))
+  if (post) removePublic(db, String(post.id))
   db.prepare('DELETE FROM invites WHERE pid=?').run(p.id)
   db.prepare('UPDATE projects SET archived=1 WHERE id=?').run(p.id)
 }
@@ -265,83 +260,13 @@ export function publish(db: DB, p: Project, a: Actor, title: string, text: strin
     `INSERT INTO cases(id,pid,uid,title,description,created) VALUES(?,?,?,?,?,?)
  ON CONFLICT(pid) DO UPDATE SET title=excluded.title,description=excluded.description,created=excluded.created`,
   ).run(newId(), p.id, a.id, title, text, now)
-}
-export function boardAction(
-  db: DB,
-  a: Actor,
-  cmd: Extract<Command, { op: 'comment' | 'star' | 'unshare' | 'removeComment' }>,
-  now: number,
-) {
-  if (cmd.op === 'removeComment') {
-    if (!db.prepare('DELETE FROM comments WHERE id=? AND uid=?').run(cmd.comment, a.id).changes)
-      throw new VivaError('仅可删除自己的留言。', 403)
-    return
-  }
-  const row = db.prepare('SELECT uid FROM cases WHERE id=?').get(cmd.post)
-  if (cmd.op === 'unshare') {
-    if (row?.uid !== a.id) throw new VivaError('仅作者可撤回。', 403)
-    cleanPost(db, cmd.post)
-    return
-  }
-  if (!row && !examples.some((x) => x.id === cmd.post)) throw new VivaError('案例已下架。', 404)
-  if (cmd.op === 'comment') {
-    mustAccount(a)
-    db.prepare('INSERT INTO comments VALUES(?,?,?,?,?)').run(newId(), cmd.post, a.id, cmd.body, now)
-  } else {
-    if (!db.prepare('DELETE FROM stars WHERE post=? AND uid=?').run(cmd.post, a.id).changes)
-      db.prepare('INSERT INTO stars VALUES(?,?)').run(cmd.post, a.id)
-  }
-}
-export function board(db: DB, a: Actor): Post[] {
-  const base = examples.map((x) => ({
-    id: x.id,
-    title: x.title,
-    description: x.description,
-    author: '问辩案例库',
-    mine: false,
-    at: 0,
-    example: x.id,
-  }))
-  const shared = db
-    .prepare(
-      'SELECT c.id,c.title,c.description,p.name AS author,c.uid,c.created AS at FROM cases c JOIN people p ON p.id=c.uid ORDER BY c.created DESC LIMIT 100',
-    )
-    .all()
-    .map((r) => ({
-      id: String(r.id),
-      title: String(r.title),
-      description: String(r.description),
-      author: String(r.author),
-      mine: r.uid === a.id,
-      at: Number(r.at),
-    }))
-  const comments = db.prepare(
-    'SELECT c.id,c.body,p.name,c.created AS at,c.uid FROM comments c JOIN people p ON p.id=c.uid WHERE post=? ORDER BY c.created DESC LIMIT 50',
-  )
-  const stars = db.prepare(
-    'SELECT count(*) AS n,MAX(CASE WHEN uid=? THEN 1 ELSE 0 END) AS mine FROM stars WHERE post=?',
-  )
-  return [...base, ...shared].map((item) => {
-    const r = stars.get(a.id, item.id)!
-    return {
-      ...item,
-      stars: Number(r.n),
-      saved: !!r.mine,
-      comments: comments.all(item.id).map((c) => ({
-        id: String(c.id),
-        text: String(c.body),
-        name: String(c.name),
-        at: Number(c.at),
-        mine: c.uid === a.id,
-      })),
-    }
-  })
+  return String(db.prepare('SELECT id FROM cases WHERE pid=?').get(p.id)!.id)
 }
 export function snapshot(
   db: DB,
   a: Actor,
   pid?: string,
-): Pick<Snapshot, 'projects' | 'recent' | 'project' | 'posts' | 'actor' | 'archived'> {
+): Pick<Snapshot, 'projects' | 'recent' | 'project' | 'posts' | 'campus' | 'actor' | 'archived'> {
   const projects: Summary[] = []
   const archived = db
     .prepare(
@@ -415,6 +340,7 @@ export function snapshot(
     archived,
     project,
     posts: board(db, a),
+    campus: campusSnapshot(db, a),
     actor: a,
     recent: recent.sort((a, b) => b.at - a.at),
   }

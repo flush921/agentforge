@@ -1,3 +1,4 @@
+import { TakeNote } from './campus/kit'
 import { useState } from 'react'
 import {
   Mic,
@@ -19,7 +20,7 @@ import {
   ShieldCheck,
   LoaderCircle,
 } from 'lucide-react'
-import { judge, judges, resolved, type Role, type Issue } from '@/defense/core'
+import { judge, resolved, type Issue } from '@/defense/core'
 import {
   Avatar,
   Empty,
@@ -381,6 +382,11 @@ function Detail({ q }: { q: Issue }) {
           <NotebookPen size={16} />
           转为整改任务
         </button>
+        <TakeNote
+          title={q.title}
+          body={'> ' + q.question + '\n\n## 我准备怎么答\n\n'}
+          source={{ type: 'project', project: p.id, tab: 'overview', item: q.id }}
+        />
       </div>
       <hr />
       <div className="row apart">

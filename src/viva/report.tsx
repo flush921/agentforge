@@ -17,78 +17,14 @@ import { judge, resolved, verdicts, locate, type Answer } from '@/defense/core'
 import { stamp } from '@/defense/document'
 import { reportMarkdown, saveFile, revisionSets } from '@/defense/report'
 import { pathFor } from './client'
-import {
-  useProject,
-  useViva,
-  Face,
-  Status,
-  Modal,
-  Field,
-  Segments,
-  To,
-  Empty,
-  go,
-  fmt,
-} from './shared'
+import { useProject, useViva, Face, Status, Segments, To, Empty, go, fmt } from './shared'
+import { TakeNote } from './campus/kit'
 import { Login } from './account'
 import { Citations } from './evidence'
 import { tasks } from './team'
 import { hasForgeEdits } from '@/defense/forge-edits'
 import { SourceLink } from './project'
 import { ChangeReview } from './changes'
-
-function Publish() {
-  const { show, run, busy } = useViva()
-  return (
-    <Modal title="分享经验到案例广场" width={530}>
-      <form
-        className="stack"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          const fields = new FormData(e.currentTarget)
-          const result = await run({
-            op: 'share',
-            title: String(fields.get('title')),
-            description: String(fields.get('description')),
-          })
-          if (result) {
-            show(null)
-            go('community')
-          }
-        }}
-      >
-        <div className="callout amber">
-          本站访客可查看下面的标题、摘要和你的昵称。原件、回答、团队记录与项目入口均不公开。再次分享会更新同一条帖子。
-        </div>
-        <Field label="帖子标题">
-          <input
-            name="title"
-            placeholder="例如，我们怎样发现宣传页统计范围不对"
-            maxLength={48}
-            required
-          />
-        </Field>
-        <Field label="公开经验" desc="仅填写可以对外公开的内容">
-          <textarea
-            name="description"
-            required
-            rows={7}
-            maxLength={1200}
-            placeholder="遇到了什么追问？团队怎么解决的？给其他选手什么建议？"
-          />
-        </Field>
-        <label className="row">
-          <input type="checkbox" required />
-          已取得团队同意，内容可在本站公开。
-        </label>
-        <button className="btn primary" disabled={busy}>
-          <Share2 size={17} />
-          确认公开摘要
-        </button>
-      </form>
-    </Modal>
-  )
-}
 
 function Turn({ a, selected }: { a: Answer; selected: boolean }) {
   const p = useProject()
@@ -161,6 +97,14 @@ function Turn({ a, selected }: { a: Answer; selected: boolean }) {
       {active && (
         <div className="row apart wrap turn-actions">
           <SourceLink id={a.issue} />
+          <TakeNote
+            title={a.issueTitle}
+            body={
+              '## 提问\n\n' + a.question + '\n\n## 复盘要点\n\n' + a.note + '\n\n## 下次试答\n\n'
+            }
+            book="答辩复盘"
+            source={{ type: 'project', project: p.id, tab: 'report', item: a.id }}
+          />
           <To path={pathFor(p.id, 'room', a.issue)}>回到答辩厅</To>
         </div>
       )}
@@ -202,10 +146,10 @@ export function Report() {
           {p.creator === actor.id && (
             <button
               className="btn"
-              onClick={() => show(actor.guest ? <Login register /> : <Publish />)}
+              onClick={() => (actor.guest ? show(<Login register />) : go('works/publish/' + p.id))}
             >
               <Share2 size={16} />
-              分享经验
+              发布到作品展厅
             </button>
           )}
           <button className="btn" onClick={() => window.print()}>

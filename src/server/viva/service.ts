@@ -1,4 +1,5 @@
 import 'server-only'
+import { boardAction, performCampus, updateExhibit } from './campus'
 import {
   VivaError,
   newId,
@@ -34,7 +35,6 @@ import {
   snapshot,
   insertProject,
   getProject,
-  boardAction,
   join,
   transaction,
   save,
@@ -204,7 +204,7 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
     if (!roster.some((x) => x.id === uid)) throw new VivaError('成员不在此项目中。')
   }
   let effect: (() => void) | undefined
-  let code, notice
+  let code, notice, savedId
   switch (cmd.op) {
     case 'edit':
       ownerOf(a, p)
@@ -395,7 +395,10 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
       break
     }
     case 'share':
-      effect = () => publish(db, p, a, cmd.title, cmd.description, now)
+      effect = () => {
+        savedId = publish(db, p, a, cmd.title, cmd.description, now)
+        updateExhibit(db, savedId, cmd.exhibit)
+      }
       record(p, a, '分享项目摘要', cmd.title)
       break
   }
@@ -413,7 +416,7 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
   })
   if (cmd.op === 'revoke') leavePresence(db, cmd.user, p.id)
   if (cmd.op === 'archive') leavePresence(db, '', p.id)
-  return { pid: cmd.op === 'archive' ? undefined : p.id, invite: code, notice }
+  return { pid: cmd.op === 'archive' ? undefined : p.id, invite: code, notice, savedId }
 }
 
 export async function execute(
@@ -432,7 +435,7 @@ export async function execute(
   }
   if ('live' in cmd && cmd.live && !rt.client)
     throw new VivaError('模型尚未启用。可以先进行本地评审。', 409)
-  let pid, code, notice
+  let pid, code, notice, savedId
   switch (cmd.op) {
     case 'open':
       pid = cmd.pid
@@ -504,6 +507,11 @@ export async function execute(
     case 'join':
       pid = join(db, actor, cmd.code, now)
       break
+    case 'campus': {
+      const current = actor
+      savedId = transaction(db, () => performCampus(db, current, cmd.action, now))
+      break
+    }
     case 'star':
     case 'comment':
     case 'unshare':
@@ -517,11 +525,19 @@ export async function execute(
       const result = await mutate(db, actor, project, cmd, rt)
       pid = result.pid
       code = result.invite
+      savedId = result.savedId
       notice = result.notice
     }
   }
   return {
     token,
-    state: { ...snapshot(db, actor, pid), invite: code, notice, live: rt.live, gated: rt.gated },
+    state: {
+      ...snapshot(db, actor, pid),
+      invite: code,
+      notice,
+      savedId,
+      live: rt.live,
+      gated: rt.gated,
+    },
   }
 }

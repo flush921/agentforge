@@ -89,7 +89,9 @@ export function routeExplained(input: string) {
   const three = /(?<![\d.十百千万])(?:3|三)(?:道|个|题|条)(?:双标签|题目|题)?/.test(input)
   const extra = /(?<![\d.十百千万])(?:4|四)(?:次|轮|个|条)/.test(input)
   const badRatio = Array.from(input.matchAll(/(?<!\d)(\d+)(?:\/|÷)(\d+)/g)).some(
-    (m) => (+m[2] === 60 && ![48, 52].includes(+m[1]!)) || (+m[1] === 52 && +m[2] !== 60),
+    (m) =>
+      (Number(m[2]) === 60 && ![48, 52].includes(Number(m[1]))) ||
+      (Number(m[1]) === 52 && Number(m[2]) !== 60),
   )
   return tag && three && extra && !wrong && !badRatio && (total || (sixty && (hits || corrected)))
 }

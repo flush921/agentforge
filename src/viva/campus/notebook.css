@@ -1,0 +1,501 @@
+/* Paper, bindings and private study */
+.wb-space .wb-template {
+  display: grid;
+  gap: 10px;
+  align-content: start;
+  position: relative;
+  border: 1px solid var(--w-foam);
+  padding: 23px 25px;
+  border-radius: 19px;
+  isolation: isolate;
+  overflow: hidden;
+  background: linear-gradient(123deg, white, var(--w-pale));
+}
+.wb-template::before {
+  content: '';
+  pointer-events: none;
+  z-index: -1;
+  position: absolute;
+  right: -20px;
+  inset-block: 30% -24%;
+  width: 28%;
+  border: 1px solid var(--w-foam);
+  border-radius: 13px;
+  transform: rotate(14deg);
+  background: repeating-linear-gradient(
+    transparent,
+    transparent 13px,
+    var(--w-foam) 13px,
+    var(--w-foam) 14px
+  );
+  opacity: 0.53;
+}
+.wb-template h3 {
+  font-size: 19px;
+  color: var(--w-ink);
+}
+.wb-template p {
+  font-size: 14px;
+  max-width: 85%;
+  color: #4a6059;
+}
+.wb-template .link {
+  color: var(--w-deep);
+  margin-top: 4px;
+}
+.wb-space .wb-note,
+.wb-space .wb-paper {
+  border: 1px solid #e0e3d8;
+  background: radial-gradient(ellipse 68% 110px at 0 0, var(--w-pale), transparent), #fffefa;
+  box-shadow: 0 12px 32px -26px #34564957;
+}
+.wb-space .wb-note {
+  padding: 19px 22px 20px 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  position: relative;
+  overflow: hidden;
+}
+.wb-note::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: var(--w-mid);
+}
+.wb-note > a {
+  flex: 1;
+}
+.wb-note > a h3,
+.wb-note > div h3 {
+  font-size: 19px;
+  margin-bottom: 7px;
+}
+.wb-note > a p,
+.wb-note > div p {
+  color: #526961;
+  line-height: 1.8;
+  font-size: 14px;
+  white-space: pre-line;
+}
+.wb-book-name {
+  color: var(--w-deep);
+  font-weight: 610;
+  font-size: 13px;
+}
+.wb-space .wb-paper {
+  padding: clamp(24px, 3.1vw, 50px);
+  position: relative;
+  display: grid;
+  align-items: start;
+  gap: 18px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.wb-reader .wb-paper::before {
+  content: '';
+  position: absolute;
+  right: 6%;
+  top: 0;
+  width: 21px;
+  height: 46px;
+  background: linear-gradient(95deg, var(--w-deep), var(--w-mid));
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+}
+.wb-reader .wb-paper hr {
+  margin: 2px 0 10px;
+}
+.wb-reader .wb-kicker {
+  padding-right: 35px;
+}
+.wb-space .wb-edit .wb-paper {
+  gap: 12px;
+}
+.wb-tools {
+  border: 1px solid #d8e7e0;
+  border-radius: 14px;
+  padding: 5px 10px;
+  background: linear-gradient(180deg, #f7faf7, #f0f6f2);
+}
+.wb-tools .icon-btn:hover {
+  background: #fff;
+  color: var(--accent);
+}
+.wb-tools small {
+  margin-left: auto;
+}
+.wb-prose {
+  min-width: 0;
+  font-size: 16px;
+  line-height: 1.95;
+}
+.wb-prose > * + * {
+  margin-top: 15px;
+}
+.wb-prose :is(h1, h2, h3, h4, h5) {
+  margin: 1.35em 0 0.5em;
+  font-weight: 670;
+}
+.wb-prose > *:first-child {
+  margin-top: 0;
+}
+.wb-prose h1 {
+  font-size: 26px;
+}
+.wb-prose h2 {
+  font-size: 21px;
+}
+.wb-prose blockquote {
+  padding: 14px 18px;
+  border-left: 4px solid var(--w-mid);
+  background: var(--w-pale);
+  border-radius: 0 14px 14px 0;
+  color: var(--w-ink);
+}
+.wb-prose ul,
+.wb-prose ol {
+  padding-left: 1.5em;
+}
+.wb-prose li + li {
+  margin-top: 5px;
+}
+.wb-prose li.task-list-item {
+  list-style: none;
+}
+.wb-prose p {
+  white-space: pre-line;
+}
+.wb-prose table {
+  width: 100%;
+  display: block;
+  overflow: auto;
+  border-collapse: collapse;
+}
+.wb-prose td,
+.wb-prose th {
+  border: 1px solid var(--line);
+  padding: 9px 14px;
+  text-align: left;
+  min-width: 4em;
+}
+.wb-prose th {
+  background: #eff5f0;
+}
+.wb-prose code {
+  padding: 2px 5px;
+  background: #e8f2eb;
+  border-radius: 5px;
+  font-size: 0.92em;
+}
+.wb-prose pre {
+  padding: 17px;
+  background: #1b3f39;
+  color: #f3fff6;
+  border-radius: 13px;
+  line-height: 1.65;
+  overflow-x: auto;
+}
+.wb-prose pre code {
+  background: none;
+  padding: 0;
+}
+.wb-edit-split .wb-prose {
+  padding: 12px 0 18px 19px;
+  border-left: 1px solid var(--line);
+  min-height: 100%;
+}
+.wb-note-reference {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+  flex-wrap: nowrap;
+}
+.wb-note-reference > svg:last-child {
+  margin-left: auto;
+}
+.wb-volume {
+  padding: 25px;
+  display: flex;
+  gap: 22px;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: linear-gradient(170deg, #fffe, #f7faf6e3);
+  align-items: center;
+  border-radius: 20px;
+  perspective: 720px;
+}
+.wb-volume .wb-binding {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 36%;
+  min-height: 158px;
+  flex: none;
+  padding: 18px 13px 15px 21px;
+  transform: rotateY(-24deg) rotateZ(-4deg);
+  box-shadow:
+    -1px 9px 9px #183d3022,
+    inset 7px 0 3px #fff3,
+    inset 12px 0 1px #173a3314,
+    0 3px 1px #fcf4df,
+    0 7px 1px var(--w-mid);
+  background: linear-gradient(125deg, var(--w-mid), var(--w-deep));
+  border-radius: 4px 11px 11px 4px;
+  color: white;
+  transition: transform 0.42s var(--ease-spring);
+}
+.wb-binding strong {
+  color: white;
+  font-weight: 600;
+  line-height: 1.5;
+  margin: 12px 0;
+  font-size: 15px;
+}
+.wb-binding small {
+  color: #fffcf9;
+}
+.wb-volume:hover .wb-binding {
+  transform: rotateY(-11deg) rotateZ(1deg) translateY(-4px);
+}
+.wb-index {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.wb-index b {
+  font-size: 18px;
+  color: var(--w-ink);
+  margin-bottom: 4px;
+}
+.wb-index > span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--w-deep);
+  font-size: 13px;
+  margin-top: 6px;
+  font-weight: 600;
+}
+.wb-constellation {
+  aspect-ratio: 1.55;
+  position: relative;
+  min-height: 430px;
+  isolation: isolate;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #d4eee4 0%, #f0f8f6 67%, #fbfcf7);
+  border-radius: 18px;
+}
+.wb-constellation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(#397c681c 1px, transparent 1px) 1px 1px/17px 17px;
+  z-index: -2;
+}
+.wb-constellation::after {
+  content: '';
+  position: absolute;
+  inset: 14% 15%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 39px #e4f3ed61,
+    0 0 0 40px #9abcac36;
+  border: 1px solid #92b8ac5c;
+  z-index: -1;
+}
+.wb-constellation > svg {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+}
+.wb-node {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 23%;
+  min-height: 64px;
+  display: grid;
+  align-content: center;
+  gap: 2px;
+  text-align: center;
+  line-height: 1.35;
+  background: linear-gradient(146deg, white, var(--w-pale));
+  padding: 8px;
+  border: 1px solid var(--w-foam);
+  border-radius: 16px;
+  box-shadow: 0 7px 23px -13px var(--w-mid);
+}
+.wb-node strong {
+  font-size: 14px;
+  color: var(--w-ink);
+  -webkit-line-clamp: 2;
+}
+.wb-node small {
+  font-size: 12px;
+  color: var(--w-deep);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wb-node:hover {
+  border-color: var(--w-deep);
+}
+.wb-center-node {
+  width: 26%;
+  min-height: 80px;
+  background: linear-gradient(141deg, #237764, #08483e);
+  border: 1px solid #086c56;
+  box-shadow:
+    inset 1px 1px 1px #fffa,
+    0 9px 22px -12px #034c42;
+}
+.wb-center-node strong,
+.wb-center-node small {
+  color: #fff;
+}
+/* Personal record */
+.wb-statline a {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 21px 25px;
+  color: var(--accent);
+}
+.wb-statline span,
+.wb-statline strong {
+  display: block;
+}
+.wb-statline strong {
+  font: 680 29px/1.35 var(--digits);
+  font-variant-numeric: tabular-nums;
+}
+.wb-log {
+  display: grid;
+  gap: 0;
+}
+.wb-log > a {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+}
+.wb-log > a:last-child {
+  border-bottom: 0;
+}
+.wb-log > a:hover {
+  color: var(--accent);
+}
+.wb-log > a > small {
+  font-size: 12px;
+}
+.wb-log a > span:nth-child(2) {
+  -webkit-line-clamp: 2;
+}
+.wb-heat-scroll {
+  overflow: auto;
+  min-width: 0;
+  padding: 4px 3px;
+  scrollbar-width: thin;
+  scrollbar-color: #cadfd6 transparent;
+}
+.wb-heat {
+  display: grid;
+  gap: 4px;
+  align-items: center;
+  justify-items: stretch;
+  grid-template-rows: repeat(7, minmax(0, 1fr));
+  grid-auto-flow: column;
+}
+.wb-heat-key {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+}
+.wb-heat-key i {
+  display: block;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+}
+.wb-day {
+  border-radius: 4px;
+  aspect-ratio: 1.16;
+  width: 100%;
+  max-height: 28px;
+}
+.wb-day[aria-pressed='true'],
+.wb-day:hover {
+  box-shadow:
+    0 0 0 1px white,
+    0 0 0 2px #116a59;
+}
+.intensity-0 {
+  background: #eaf1ec;
+}
+.intensity-1 {
+  background: #b5e3cf;
+}
+.intensity-2 {
+  background: #6dc29e;
+}
+.intensity-3 {
+  background: #33957a;
+}
+.intensity-4 {
+  background: #126653;
+}
+.wb-space .wb-medal {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 23px;
+  --award-shadow: #14392a22;
+}
+.wb-medal:not(.unlocked) {
+  --w-mid: #9db2ab;
+  --w-deep: #58766d;
+  --w-pale: #f0f3ef;
+  --w-foam: #d3e0db;
+}
+.wb-medal > div:first-child {
+  position: relative;
+  height: 83px;
+  width: 67px;
+  flex: none;
+  isolation: isolate;
+}
+.wb-medal > div:first-child::before {
+  content: '';
+  position: absolute;
+  inset: 55% 10% 0;
+  z-index: -1;
+  background: linear-gradient(90deg, var(--w-mid), var(--w-deep));
+  clip-path: polygon(14% 0, 85% 0, 100% 100%, 68% 85%, 50% 99%, 31% 85%, 0 100%);
+}
+.wb-medal > div:first-child > span {
+  width: 66px;
+  height: 66px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(136deg, white 10%, var(--w-foam) 70%, var(--w-mid));
+  border: 3px solid var(--w-foam);
+  border-radius: 50%;
+  box-shadow:
+    0 3px 0 var(--w-deep),
+    0 7px 9px var(--award-shadow),
+    inset 0 0 0 2px white;
+  color: var(--w-deep);
+}
+.wb-space .wb-medal.unlocked {
+  background: linear-gradient(120deg, var(--w-pale), white);
+  border-color: var(--w-foam);
+}
+.wb-medal .wb-track i {
+  background: linear-gradient(90deg, var(--w-mid), var(--w-deep));
+}

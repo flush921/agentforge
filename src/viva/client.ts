@@ -7,6 +7,7 @@ import {
 } from '@/defense/core'
 
 // 项目写入在这里统一带上读取时的版本。切换页面或账号不能让旧请求写进另一个项目。
+import { emptyCampus } from '@/defense/campus'
 type Editing = Extract<Command, { version: number }>['op']
 const edits: Record<Editing, true> = {
   add: true,
@@ -70,6 +71,7 @@ export async function request(
   return result
 }
 export const initial: Snapshot = {
+  campus: emptyCampus,
   actor: { id: '', name: '体验访客', guest: true },
   projects: [],
   posts: [],
@@ -80,13 +82,33 @@ export const initial: Snapshot = {
 export type Tab = import('@/defense/presence').ProjectArea
 export const pathFor = (id: string, tab: Tab = 'overview', item?: string) =>
   'p/' + id + '/' + tab + (item ? '/' + item : '')
-export type Route = { section: string; pid?: string; tab: Tab; item?: string }
+export type Route = { section: string; pid?: string; tab: Tab; item?: string; detail?: string }
 export function routeOf(href: string): Route {
   const [section, pid, tab, item] = href.replace(/^#?\/?/, '').split('/')
   const def: Route = { section: 'home', tab: 'overview' }
   if (!section) return def
-  if (['projects', 'community', 'growth'].includes(section)) return { ...def, section, item: pid }
   const safe = /^[a-zA-Z0-9_-]{1,80}$/
+  if (
+    [
+      'projects',
+      'community',
+      'post',
+      'people',
+      'works',
+      'reviews',
+      'notes',
+      'growth',
+      'practice',
+      'inbox',
+      'search',
+    ].includes(section)
+  )
+    return {
+      ...def,
+      section,
+      item: pid && safe.test(pid) ? pid : undefined,
+      detail: tab && safe.test(tab) ? tab : undefined,
+    }
   if (section === 'p' && pid && safe.test(pid))
     return {
       section,

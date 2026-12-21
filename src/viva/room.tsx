@@ -1,3 +1,4 @@
+import { TakeNote } from './campus/kit'
 import { Scene } from './scene'
 import { LiquidRail } from './liquid-rail'
 import { quiet, restore } from './glass-audio'
@@ -494,6 +495,11 @@ export function Room() {
                   <ClipboardCheck size={15} />
                   转为任务
                 </button>
+                <TakeNote
+                  title={q.title}
+                  body={'> ' + question + '\n\n## 我的理解\n\n'}
+                  source={{ type: 'project', project: p.id, tab: 'room', item: q.id }}
+                />
               </div>
             </div>
           </div>

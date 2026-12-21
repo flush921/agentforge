@@ -1,3 +1,4 @@
+import { TakeNote } from './campus/kit'
 import Image from 'next/image'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
@@ -691,6 +692,17 @@ export function FileDesk({ ask }: { ask: (draft: string) => void }) {
                   </span>
                 </button>
                 <div className="file-controls row">
+                  <TakeNote
+                    title={d.name}
+                    body={'## 我读到的重点\n\n## 想继续追问\n\n'}
+                    book="材料摘记"
+                    source={{
+                      type: 'project',
+                      project: p.id,
+                      tab: 'graph',
+                      item: 'source-' + d.id,
+                    }}
+                  />
                   {related.length > 0 && (
                     <a
                       className="file-related"

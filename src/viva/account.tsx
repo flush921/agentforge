@@ -28,7 +28,12 @@ export function Login({
   const [mode, choose] = useState<'new' | 'login'>(register ? 'new' : 'login')
   const [visible, see] = useState(false)
   const join = mode === 'new'
-  const hasGuest = state.projects.length > 0
+  const hasGuest =
+    state.projects.length > 0 ||
+    state.campus.notes.length > 0 ||
+    state.campus.practice.length > 0 ||
+    state.campus.bookmarks.length > 0 ||
+    state.posts.some((p) => p.saved)
   return (
     <Modal title={join ? '创建问辩账号' : '登录问辩'} width={425} onClose={onDismiss}>
       <form
@@ -70,8 +75,8 @@ export function Login({
         {hasGuest && (
           <div className={'callout ' + (join ? '' : 'amber')}>
             {join
-              ? '当前访客的项目、答辩记录和收藏都会保留。'
-              : '登录已有账号后，当前访客的项目将无法继续访问。注册新账号可以保留它们。'}
+              ? '当前访客的项目、笔记、练习记录和收藏都会保留。'
+              : '登录已有账号后，当前访客的项目、笔记和练习将无法继续访问。注册新账号可以保留它们。'}
           </div>
         )}
         {join && (
@@ -149,6 +154,20 @@ export function Profile() {
   } = useViva()
   return (
     <Modal title="个人账号" width={400}>
+      <div className="row wrap wb-profile-links">
+        <a className="link" href={'#/people/' + actor.id}>
+          公开主页
+        </a>
+        <a className="link" href="#/people/edit">
+          编辑名片
+        </a>
+        <a className="link" href="#/growth/saved">
+          收藏夹
+        </a>
+        <a className="link" href="#/inbox">
+          消息
+        </a>
+      </div>
       <form
         className="stack"
         onSubmit={async (e) => {

@@ -1,8 +1,12 @@
 import { CaseArt } from './case-art'
+import { Gateways, Bulletin } from './campus/portal'
 import { Foyer } from './foyer'
 import { useState } from 'react'
 import {
   Plus,
+  ArrowRight,
+  ListChecks,
+  Mic,
   ChevronRight,
   ArrowUpRight,
   Users,
@@ -56,7 +60,7 @@ export function CaseCards({ ids, allowStar = false }: { ids?: Example[]; allowSt
               </button>
               {allowStar && post && (
                 <div className="case-meta row apart">
-                  <a href={'#/community/' + post.id} className="link">
+                  <a href={'#/works/' + post.id} className="link">
                     查看讨论 {post.comments.length || ''}
                     <ChevronRight size={15} />
                   </a>
@@ -117,31 +121,94 @@ function ProjectCard({ p }: { p: Summary }) {
     </a>
   )
 }
+function ContinueWork({ project: p }: { project: Summary }) {
+  const tab = p.todos
+    ? 'tasks'
+    : !p.docs
+      ? 'files'
+      : !p.count
+        ? 'overview'
+        : p.solved < p.count
+          ? 'room'
+          : 'report'
+  const Icon = tab === 'tasks' ? ListChecks : tab === 'room' ? Mic : PanelTop
+  const action = {
+    tasks: '继续整改',
+    room: '继续试答',
+    report: '查看复盘',
+    files: '补充材料',
+    overview: '打开评审台',
+  }[tab]
+  return (
+    <a className="wb-last-action card" href={'#/' + pathFor(p.id, tab)}>
+      <div className="row apart">
+        <span className="row">
+          <Icon size={18} />
+          接着上次准备
+        </span>
+        <small>
+          {p.todos ? p.todos + ' 项待办' : p.count ? p.count - p.solved + ' 题待处理' : '准备中'}
+        </small>
+      </div>
+      <strong className="clip">{p.title}</strong>
+      <div className="wb-track">
+        <i style={{ width: (p.count ? (p.solved / p.count) * 100 : 0) + '%' }} />
+      </div>
+      <span className="link">
+        {action}
+        <ArrowRight size={15} />
+      </span>
+    </a>
+  )
+}
 export function Home() {
   const { state } = useViva()
+  const { create, join } = useActions()
+  const recent = state.projects.filter((p) => !p.sample).slice(0, 3)
   return (
-    <div className="home">
+    <div className="home frame">
       <Foyer />
-      {state.projects.length > 0 && (
+      <Gateways />
+      {recent.length > 0 && (
         <section>
           <div className="section-head">
             <h2>最近项目</h2>
             <To path="projects">全部项目</To>
           </div>
           <div className="case-grid">
-            {state.projects.slice(0, 3).map((p) => (
+            {recent.map((p) => (
               <ProjectCard key={p.id} p={p} />
             ))}
+            {recent.length === 1 && <ContinueWork project={recent[0]!} />}
+            {recent.length < 3 && (
+              <div className="wb-join-card card">
+                <button type="button" onClick={create}>
+                  <Plus size={21} />
+                  <span>
+                    导入新项目<small>从文档、视频或图片开始</small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+                <button type="button" onClick={join}>
+                  <UserPlus size={21} />
+                  <span>
+                    加入队伍<small>输入队友给你的邀请码</small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
         </section>
       )}
       <section>
         <div className="section-head">
           <h2>选择练习案例</h2>
-          <To path="community">案例广场</To>
+          <To path="works">全部展品和讨论</To>
         </div>
         <CaseCards />
       </section>
+      <Bulletin />
     </div>
   )
 }
@@ -161,10 +228,10 @@ export function Projects() {
     (p) =>
       (type === 'all' ||
         (type === 'joined'
-          ? p.creator !== actor.id
+          ? !p.sample && p.creator !== actor.id
           : type === 'cases'
             ? p.sample
-            : p.creator === actor.id)) &&
+            : !p.sample && p.creator === actor.id)) &&
       (p.title + p.category + p.about).toLowerCase().includes(query.trim().toLowerCase()),
   )
   if (order === 'todos') list.sort((a, b) => b.todos - a.todos)
@@ -177,6 +244,7 @@ export function Projects() {
           <p>管理项目、材料和团队的答辩进度。</p>
         </div>
         <div className="row wrap">
+          <To path="works/new">发布作品</To>
           <button className="btn" onClick={join}>
             <UserPlus size={17} />
             加入项目
@@ -234,7 +302,7 @@ export function Projects() {
           title="从你的第一个项目开始"
           desc="准备好文档、路演材料或数据，就可以创建项目。"
         >
-          <To path="community">先看看答辩案例</To>
+          <To path="works">先看看答辩案例</To>
         </Empty>
       )}
       <div className="sub-footer row apart">

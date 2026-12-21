@@ -291,7 +291,9 @@ function attach(node: HTMLSpanElement, style: Style) {
     window.addEventListener('pointermove', move, { ...opts, passive: false })
     window.addEventListener('pointerup', (e) => finish(e), opts)
     window.addEventListener('pointercancel', (e) => finish(e, true), opts)
-    window.addEventListener('blur', () => finish(undefined, true), opts)
+    // Capturing blur also catches the previously focused link losing focus
+    // on pointerdown. Only leaving the window should cancel this press.
+    window.addEventListener('blur', () => finish(undefined, true), { signal: capture.signal })
     track.addEventListener(
       'lostpointercapture',
       (e) => {

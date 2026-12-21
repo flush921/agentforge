@@ -1,279 +1,21 @@
-import { useState, useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   ArrowRight,
-  Bookmark,
-  ChevronRight,
-  MessageCircle,
-  RefreshCw,
-  Trash2,
-  History,
   BarChart3,
-  NotebookPen,
-  Send,
-  UsersRound,
   BookOpen,
+  ChevronRight,
   Clock3,
+  History,
+  MessageCircle,
+  NotebookPen,
 } from 'lucide-react'
-import { examples, judges, judge, type Post, verdicts } from '@/defense/core'
+import { judges, judge, verdicts } from '@/defense/core'
 import { stamp } from '@/defense/document'
 import { Login } from './account'
-import { CaseCards } from './home'
 import { pathFor } from './client'
-import {
-  Avatar,
-  Modal,
-  Segments,
-  Empty,
-  To,
-  go,
-  Face,
-  Confirm,
-  Status,
-  useViva,
-  fmt,
-  IconButton,
-} from './shared'
-import { useActions } from './import'
-function Discussion({ post }: { post: Post }) {
-  const {
-    run,
-    state: { actor },
-    busy,
-    show,
-  } = useViva()
-  const { tryCase } = useActions()
-  const [text, write] = useState('')
-  const [login, toggle] = useState(false)
-  return (
-    <Modal title={post.title} width={635} onClose={() => go('community')}>
-      <div className="stack">
-        <div className="row">
-          <Avatar name={post.author} size={34} />
-          <strong>{post.author}</strong>
-          <small>{post.at ? fmt(post.at, true) : '精选案例'}</small>
-        </div>
-        <p className="prose">{post.description}</p>
-        <div className="row apart wrap">
-          <button
-            type="button"
-            className="btn small"
-            onClick={() => run({ op: 'star', post: post.id })}
-            disabled={busy}
-          >
-            <Bookmark size={16} fill={post.saved ? 'currentColor' : 'none'} />
-            {post.saved ? '已收藏' : '收藏'} · {post.stars}
-          </button>
-          {post.example && (
-            <button className="btn primary" disabled={busy} onClick={() => tryCase(post.example!)}>
-              进入案例
-              <ArrowRight size={15} />
-            </button>
-          )}
-          {post.mine && (
-            <button
-              className="link red"
-              onClick={() =>
-                show(
-                  <Confirm
-                    title="撤回公开摘要？"
-                    yes="确认撤回"
-                    danger
-                    perform={async () => {
-                      if (await run({ op: 'unshare', post: post.id })) {
-                        go('community')
-                        return true
-                      }
-                    }}
-                  >
-                    这篇摘要下的讨论和收藏也会被撤回，私有项目保留。
-                  </Confirm>,
-                )
-              }
-            >
-              撤回分享
-            </button>
-          )}
-        </div>
-        <div className="comments">
-          <h3>案例讨论 · {post.comments.length}</h3>
-          {actor.guest ? (
-            <div className="callout">
-              请先
-              <button className="link" onClick={() => toggle(true)}>
-                登录或注册
-              </button>
-              再参与讨论。
-            </div>
-          ) : (
-            <form
-              className="stack tight"
-              onSubmit={async (e) => {
-                e.preventDefault()
-                if (await run({ op: 'comment', post: post.id, body: text })) write('')
-              }}
-            >
-              <textarea
-                aria-label="公开留言"
-                rows={3}
-                required
-                maxLength={500}
-                placeholder="分享你会怎么回答，或给团队留个问题。留言对本站访客可见。"
-                value={text}
-                onChange={(e) => write(e.target.value)}
-              />
-              <div className="row apart">
-                <small>{text.length} / 500</small>
-                <button className="btn small primary" disabled={busy || !text.trim()}>
-                  <Send size={15} />
-                  公开留言
-                </button>
-              </div>
-            </form>
-          )}
-          {post.comments.map((c) => (
-            <div key={c.id} className="comment">
-              <div className="row">
-                <Avatar size={28} name={c.name} />
-                <strong className="flex1">{c.name}</strong>
-                <small>{fmt(c.at)}</small>
-                {c.mine && (
-                  <IconButton
-                    icon={Trash2}
-                    label="删除我的留言"
-                    onClick={() =>
-                      show(
-                        <Confirm
-                          title="删除这条留言？"
-                          yes="删除"
-                          danger
-                          perform={() => run({ op: 'removeComment', comment: c.id })}
-                        >
-                          {c.text}
-                        </Confirm>,
-                      )
-                    }
-                  />
-                )}
-              </div>
-              <p className="prose">{c.text}</p>
-            </div>
-          ))}
-          {!post.comments.length && <small>还没有讨论，欢迎留下你的想法。</small>}
-        </div>
-        {login && <Login register onDismiss={() => toggle(false)} />}
-      </div>
-    </Modal>
-  )
-}
-export function Community() {
-  const {
-    state: { posts },
-    run,
-    busy,
-    route,
-    refresh,
-  } = useViva()
-  const [filter, choose] = useState<'all' | 'saved' | 'mine'>('all')
-  const filtered = posts.filter((p) => filter === 'all' || (filter === 'saved' ? p.saved : p.mine))
-  const shared = filtered.filter((p) => !p.example)
-  const entries = examples.filter((e) => filtered.some((p) => p.id === e.id))
-  const current = posts.find((p) => p.id === route.item)
-  return (
-    <>
-      {current && <Discussion post={current} />}
-      <div className="page-head">
-        <div>
-          <h1>案例广场</h1>
-          <p>拆解一场答辩，交流评委最关心的问题。</p>
-        </div>
-        <button className="btn" onClick={refresh} disabled={busy}>
-          <RefreshCw size={16} />
-          刷新
-        </button>
-      </div>
-      <div className="toolbar">
-        <Segments
-          label="案例来源"
-          value={filter}
-          choose={choose}
-          items={[
-            ['all', '全部案例'],
-            ['saved', '我的收藏'],
-            ['mine', '我的分享'],
-          ]}
-        />
-        <To path="projects">从项目复盘分享经验</To>
-      </div>
-      {entries.length > 0 && <CaseCards allowStar ids={entries.map((e) => e.id)} />}
-      <section className="shared-posts">
-        {filter === 'all' && (
-          <div className="section-head">
-            <h2>团队经验</h2>
-            <small>仅显示主动公开的摘要</small>
-          </div>
-        )}
-        {shared.length ? (
-          <div className="case-grid">
-            {shared.map((p) => (
-              <article key={p.id} className="card shared-entry">
-                <a href={'#/community/' + p.id} className="stack flex1">
-                  <div className="row">
-                    <Avatar name={p.author} />
-                    <strong className="flex1 clip">{p.author}</strong>
-                    <small>{fmt(p.at)}</small>
-                  </div>
-                  <h3>{p.title}</h3>
-                  <p className="prose">{p.description}</p>
-                </a>
-                <div className="row apart">
-                  <a className="link" href={'#/community/' + p.id}>
-                    <MessageCircle size={16} />
-                    讨论 {p.comments.length}
-                    <ChevronRight size={14} />
-                  </a>
-                  <button
-                    className="link"
-                    onClick={() => run({ op: 'star', post: p.id })}
-                    disabled={busy}
-                  >
-                    <Bookmark size={16} fill={p.saved ? 'currentColor' : 'none'} />
-                    {p.saved ? '已收藏' : '收藏'} {p.stars}
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        ) : filter === 'all' || !entries.length ? (
-          <Empty
-            icon={UsersRound}
-            title={
-              filter === 'all'
-                ? '还没有公开的团队经验'
-                : filter === 'mine'
-                  ? '还没有分享经验'
-                  : '还没有收藏案例'
-            }
-            desc={
-              filter === 'saved'
-                ? '点击案例旁的书签，下次可以从这里继续。'
-                : '在项目复盘报告中手写一段公开摘要，项目材料和答辩原文仍留在团队内。'
-            }
-          >
-            {filter === 'saved' ? (
-              <button className="btn" onClick={() => choose('all')}>
-                浏览案例
-              </button>
-            ) : (
-              <To path="projects">打开项目空间</To>
-            )}
-          </Empty>
-        ) : null}
-      </section>
-    </>
-  )
-}
+import { useViva, Segments, Empty, To, Face, Status, fmt } from './shared'
 
-export function Growth() {
+export function AnswerHistory() {
   const {
     state: { recent, actor, projects },
     show,
@@ -306,7 +48,7 @@ export function Growth() {
     <>
       <div className="page-head">
         <div>
-          <h1>成长记录</h1>
+          <h2>项目答辩档案</h2>
           <p>只统计你在可访问项目中提交的回答，案例练习可单独查看。</p>
         </div>
         {actor.guest && (
@@ -334,7 +76,7 @@ export function Growth() {
           title="还没有可统计的回答"
           desc="完成一次答辩后，可以查看每轮回答、花费时间和需要补证的方向。"
         >
-          <To path={kind === 'own' ? 'projects' : 'community'} bold>
+          <To path={kind === 'own' ? 'projects' : 'works'} bold>
             {kind === 'own' ? '打开项目' : '挑一个案例'}
           </To>
         </Empty>

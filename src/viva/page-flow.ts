@@ -1,7 +1,20 @@
 import { flushSync } from 'react-dom'
 import { routeOf, type Route } from './client'
 
-const pages = ['home', 'projects', 'community', 'growth']
+const pages = [
+  'home',
+  'projects',
+  'practice',
+  'notes',
+  'works',
+  'reviews',
+  'community',
+  'post',
+  'people',
+  'growth',
+  'inbox',
+  'search',
+]
 const steps = ['files', 'overview', 'graph', 'room', 'tasks', 'report']
 const sheet = (r: Route) => pages.indexOf(r.pid ? 'projects' : r.section)
 
@@ -45,7 +58,10 @@ function watch(read: () => string, onChange: () => void) {
     const after = routeOf(destination)
     const sameProject = !!before.pid && before.pid === after.pid
     const step = sameProject && before.tab !== after.tab
-    const page = before.pid !== after.pid || before.section !== after.section
+    const page =
+      before.pid !== after.pid ||
+      before.section !== after.section ||
+      (!sameProject && (before.item !== after.item || before.detail !== after.detail))
     if (!page && !step) {
       // Keep the original behavior for a question or graph node on this page.
       retire()

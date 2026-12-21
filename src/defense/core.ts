@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { campusSchema, exhibitSchema, type Board, type Campus, type Exhibit } from './campus'
 
 export const judges = [
   {
@@ -246,8 +247,27 @@ export type Summary = Pick<
   lastRun?: number
 }
 export type SessionProject = Project & { members: Person[] }
-export type Comment = { id: string; name: string; at: number; text: string; mine: boolean }
+export type Comment = {
+  id: string
+  name: string
+  at: number
+  text: string
+  mine: boolean
+  uid: string
+  parent?: string
+}
 export type Post = {
+  board: Board | 'work'
+  uid?: string
+  tags: string[]
+  work?: string
+  question?: string
+  exhibit?: Exhibit
+  ownProject?: string
+  accepted?: string
+  edited?: number
+  liked: boolean
+  likes: number
   id: string
   title: string
   description: string
@@ -260,6 +280,8 @@ export type Post = {
   comments: Comment[]
 }
 export type Snapshot = {
+  campus: Campus
+  savedId?: string
   actor: Actor
   projects: Summary[]
   archived?: { id: string; title: string; version: number; at: number; members: number }[]
@@ -360,10 +382,17 @@ export const commandSchema = z.discriminatedUnion('op', [
     state: z.enum(['todo', 'verify', 'done']).optional(),
     note: text.max(1000).optional(),
   }),
-  z.object({ op: z.literal('share'), ...mut, title: name, description: text.max(1200) }),
+  z.object({
+    op: z.literal('share'),
+    ...mut,
+    title: name,
+    description: text.max(1200),
+    exhibit: exhibitSchema.optional(),
+  }),
+  z.object({ op: z.literal('campus'), action: campusSchema }),
   z.object({ op: z.literal('unshare'), post: id }),
   z.object({ op: z.literal('star'), post: id }),
-  z.object({ op: z.literal('comment'), post: id, body: text.max(500) }),
+  z.object({ op: z.literal('comment'), post: id, body: text.max(500), parent: id.optional() }),
   z.object({ op: z.literal('removeComment'), comment: id }),
 ])
 export type Command = z.infer<typeof commandSchema>

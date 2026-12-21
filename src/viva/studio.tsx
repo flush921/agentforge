@@ -13,7 +13,12 @@ import {
   VolumeX,
   LayoutGrid,
   Folders,
-  LibraryBig,
+  GalleryVerticalEnd,
+  NotebookPen,
+  Mic,
+  MessagesSquare,
+  Search,
+  Bell,
   ChartNoAxesCombined,
   LoaderCircle,
   RefreshCw,
@@ -45,10 +50,7 @@ const opening = () => (
     正在打开…
   </div>
 )
-const Community = dynamic(() => import('./community').then((mod) => mod.Community), {
-  loading: opening,
-})
-const Growth = dynamic(() => import('./community').then((mod) => mod.Growth), { loading: opening })
+const CampusPage = dynamic(() => import('./campus').then((m) => m.CampusPage), { loading: opening })
 const ProjectPage = dynamic(() => import('./project').then((mod) => mod.ProjectPage), {
   loading: opening,
 })
@@ -56,7 +58,10 @@ const ProjectPage = dynamic(() => import('./project').then((mod) => mod.ProjectP
 const mainLinks = [
   ['home', '首页', LayoutGrid],
   ['projects', '项目空间', Folders],
-  ['community', '案例广场', LibraryBig],
+  ['practice', '练习室', Mic],
+  ['notes', '笔记', NotebookPen],
+  ['works', '作品展厅', GalleryVerticalEnd],
+  ['community', '社区', MessagesSquare],
   ['growth', '成长记录', ChartNoAxesCombined],
 ] as const
 function SoundToggle() {
@@ -78,29 +83,56 @@ function SoundToggle() {
 
 function Header() {
   const {
-    state: { actor },
+    state: { actor, campus },
     show,
     route,
   } = useViva()
+  const active = route.pid
+    ? 'projects'
+    : route.section === 'reviews'
+      ? 'works'
+      : ['people', 'post'].includes(route.section)
+        ? 'community'
+        : route.section === 'inbox'
+          ? 'growth'
+          : route.section
+  const unread = campus.alerts.filter((x) => x.at > campus.seen).length
   return (
-    <header className="topbar">
+    <header className="topbar wb-site-head">
       <div className="frame">
         <Logo />
         <nav aria-label="主导航">
           {mainLinks.map(([id, title, Icon]) => (
-            <a
-              key={id}
-              href={'#/' + id}
-              aria-current={(route.pid ? 'projects' : route.section) === id ? 'page' : undefined}
-            >
+            <a key={id} href={'#/' + id} aria-current={active === id ? 'page' : undefined}>
               <Icon size={17} />
-              {title}
+              <span className="wb-nav-label">{title}</span>
+              <span className="wb-short" aria-hidden="true">
+                {id === 'growth'
+                  ? '成长'
+                  : id === 'projects'
+                    ? '项目'
+                    : id === 'works'
+                      ? '展厅'
+                      : id === 'practice'
+                        ? '练习'
+                        : title}
+              </span>
             </a>
           ))}
-          <LiquidRail variant="main" value={route.pid ? 'projects' : route.section} />
+          <LiquidRail variant="main" value={active} />
         </nav>
         <div className="account">
           <div className="header-tools">
+            <IconButton icon={Search} label="全站搜索" onClick={() => go('search')} />
+            <a
+              className="icon-btn wb-bell"
+              href="#/inbox"
+              title="互动消息"
+              aria-label={'互动消息，' + unread + ' 条未读'}
+            >
+              <Bell size={18} />
+              {unread > 0 && <b>{unread > 99 ? '99+' : unread}</b>}
+            </a>
             <SoundToggle />
             <IconButton icon={CircleHelp} label="使用帮助" onClick={() => show(<Help />)} />
           </div>
@@ -277,7 +309,23 @@ export function Studio() {
     },
     [notify],
   )
-  const pid = route.pid
+  useEffect(() => {
+    const quick = (e: KeyboardEvent) => {
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        e.key.toLowerCase() === 'k' &&
+        !document.querySelector('dialog[open]') &&
+        !e.altKey
+      ) {
+        e.preventDefault()
+        go('search')
+      }
+    }
+    window.addEventListener('keydown', quick)
+    return () => window.removeEventListener('keydown', quick)
+  }, [])
+  const pid =
+    route.pid ?? (route.section === 'works' && route.item === 'publish' ? route.detail : undefined)
   const refresh = useCallback(() => {
     void run({ op: 'open', pid: latest.current.actor.id ? pid : undefined })
   }, [pid, run])
@@ -287,7 +335,10 @@ export function Studio() {
     let active = true
     // 等到地址在水合后稳定，再建立访客会话。
     queueMicrotask(() => {
-      if (active && pid === routeOf(readHash()).pid) refresh()
+      const now = routeOf(readHash())
+      const target =
+        now.pid ?? (now.section === 'works' && now.item === 'publish' ? now.detail : undefined)
+      if (active && pid === target) refresh()
     })
     return () => {
       active = false
@@ -296,7 +347,11 @@ export function Studio() {
   const ready = !pid || state.project?.id === pid
   const screen = pid ? (
     ready ? (
-      <ProjectPage key={pid} />
+      route.pid ? (
+        <ProjectPage key={pid} />
+      ) : (
+        <CampusPage key={state.actor.id} />
+      )
     ) : (
       <div className="working">
         <LoaderCircle className="spin" />
@@ -305,10 +360,8 @@ export function Studio() {
     )
   ) : route.section === 'projects' ? (
     <Projects />
-  ) : route.section === 'community' ? (
-    <Community />
-  ) : route.section === 'growth' ? (
-    <Growth />
+  ) : route.section !== 'home' ? (
+    <CampusPage key={state.actor.id} />
   ) : (
     <Home />
   )
