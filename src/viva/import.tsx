@@ -81,9 +81,11 @@ function Preview({ doc, remove }: { doc: Draft; remove: () => void }) {
 }
 export function Importer({
   mode = 'create',
+  next,
   replace,
 }: {
   mode?: 'create' | 'add' | 'edit'
+  next?: 'rehearse' | 'reverse'
   replace?: Material
 }) {
   const { state, show, run, busy, notify } = useViva()
@@ -230,11 +232,13 @@ export function Importer({
       setProgress('')
       show(null)
       go(
-        pathFor(
-          result.project.id,
-          result.project.documents.length ? 'overview' : 'files',
-          docs.length ? 'walk' : undefined,
-        ),
+        next
+          ? 'rehearse/' + result.project.id + (next === 'reverse' ? '/reverse' : '')
+          : pathFor(
+              result.project.id,
+              result.project.documents.length ? 'overview' : 'files',
+              docs.length ? 'walk' : undefined,
+            ),
       )
       notify(
         lost

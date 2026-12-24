@@ -3,11 +3,25 @@ import { commandSchema, VivaError } from '@/defense/core'
 import { getDb, lifetime, identify } from '@/server/viva/database'
 import { execute, type Runtime } from '@/server/viva/service'
 import { getEnv } from '@/server/env'
+import { supportsSpeech } from '@/server/viva/speech'
 import { getLlm } from '@/server/llm'
 import { checkAccess } from '@/server/access'
 import { checkRateLimit, getClientKey } from '@/server/rate-limit'
 import { pulseSchema } from '@/defense/presence'
 import { pulse } from '@/server/viva/presence'
+import { rehearsalRequest } from '@/defense/rehearsal'
+import { rehearse } from '@/server/viva/rehearsal'
+import { z } from 'zod'
+import { studyRequest } from '@/defense/academy/state'
+import { study } from '@/server/viva/academy'
+import { hasModelSession, setModelSession } from '@/server/viva/model-session'
+
+const switchModel = z.object({
+  op: z.literal('modelAccess'),
+  enabled: z.boolean(),
+  pid: z.string().min(1).max(128).optional(),
+})
+const requests = z.union([commandSchema, rehearsalRequest, studyRequest, switchModel])
 
 export const runtime = 'nodejs'
 const COOKIE = 'wenbian.session'
@@ -66,7 +80,7 @@ export async function POST(req: NextRequest) {
       if (!limit.ok) throw new VivaError('同步过于频繁，请稍后重试。', 429)
       return NextResponse.json(pulse(db, actor, data.data), { headers })
     }
-    const parsed = commandSchema.safeParse(payload)
+    const parsed = requests.safeParse(payload)
     if (!parsed.success) throw new VivaError('输入信息不完整或超出限制，请检查后再试。')
     const cmd = parsed.data
     // Bad optional model configuration must not disable the offline workspace.
@@ -77,22 +91,47 @@ export async function POST(req: NextRequest) {
       env = undefined
     }
     const isLive = 'live' in cmd && cmd.live
-    const restricted = ['register', 'login', 'join'].includes(cmd.op)
+    const restricted = ['register', 'login', 'join', 'modelAccess'].includes(cmd.op)
     const limit = checkRateLimit(
       isLive || restricted ? 'generate' : 'run',
       (isLive ? 'model:' : restricted ? 'account:' : 'base:') + key,
     )
     if (!limit.ok) throw new VivaError('操作频繁，请在 ' + limit.retryAfterSec + ' 秒后再试。', 429)
+    const active = !!actor && hasModelSession(db, token, env)
     const rt: Runtime = {
+      aiActive: active,
+      strictModel: active && !!isLive,
       signal: req.signal,
       live: env?.LLM_MODE === 'live',
       gated: !!env?.ACCESS_CODE,
+      speech: supportsSpeech(env),
+    }
+    if (cmd.op === 'modelAccess') {
+      if (!actor || !expected || expected !== actor.id)
+        throw new VivaError('请刷新后再开启模型。', 401)
+      if (!env?.ACCESS_CODE || env.LLM_MODE !== 'live')
+        throw new VivaError('暂无可开启的评审通道。', 409)
+      if (cmd.enabled && checkAccess(req, env))
+        throw new VivaError('访问码不正确，请核对评审说明。', 403)
+      const result = await execute(db, token, { op: 'open', pid: cmd.pid }, rt)
+      setModelSession(db, token, env, cmd.enabled)
+      result.state.aiActive = cmd.enabled
+      return NextResponse.json({ state: result.state }, { headers })
     }
     if (isLive) {
       if (!actor) throw new VivaError('会话过期，请刷新。', 401)
       if (!env || !rt.live) throw new VivaError('服务未配置大模型。', 409)
-      if (checkAccess(req, env)) throw new VivaError('模型访问码未填写或不正确。', 403)
+      if (!active && checkAccess(req, env))
+        throw new VivaError('模型授权已过期或访问码无效，请重新开启 AI。', 403)
       rt.client = getLlm()
+    }
+    if (cmd.op === 'academy') {
+      return NextResponse.json({ data: await study(db, token, cmd, rt) }, { headers })
+    }
+    if (cmd.op === 'rehearsal') {
+      return NextResponse.json({ data: await rehearse(db, token, cmd, rt) }, { headers })
+    }
+    if (isLive) {
       const encoder = new TextEncoder()
       const stream = new ReadableStream({
         async start(controller) {

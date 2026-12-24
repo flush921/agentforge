@@ -29,7 +29,6 @@ import {
   Author,
   Back,
   Follow,
-  Hero,
   Missing,
   PersonList,
   PostCard,
@@ -64,13 +63,18 @@ const links = [
 function isBoard(s?: string): s is Board {
   return channels.includes(s as Board)
 }
-function Channels() {
+function Channels({ board }: { board?: Board }) {
   return (
     <div className="wb-channels">
       {channels.map((id) => {
         const [motif, color, Icon] = topics[id]
         return (
-          <a key={id} className={'wb-channel ink-' + color} href={'#/community/' + id}>
+          <a
+            key={id}
+            aria-current={board === id ? 'page' : undefined}
+            className={'wb-channel ink-' + color}
+            href={'#/community/' + id}
+          >
             <div>
               <h3 className="row">
                 <Icon size={19} />
@@ -78,7 +82,7 @@ function Channels() {
               </h3>
               <p>{boards[id].intro}</p>
               <span>
-                进入分区 <ArrowRight size={14} />
+                {board === id ? '当前分区' : '进入分区'} <ArrowRight size={14} />
               </span>
             </div>
             <Miniature motif={motif} />
@@ -106,7 +110,7 @@ export function Forum() {
   if (item && !isBoard(item) && !['following', 'mine'].includes(item)) {
     return <Thread key={item} />
   }
-  return <Feed key={item ?? 'discover'} channel={item} />
+  return <Feed channel={item} />
 }
 function Feed({ channel }: { channel?: string }) {
   const {
@@ -140,7 +144,6 @@ function Feed({ channel }: { channel?: string }) {
   ].slice(0, 12)
   const current = channel ? 'community/' + channel : 'community'
   const compose = 'community/write' + (board ? '/' + board : '')
-  const [motif, color] = board ? topics[board] : topics.defense
   const chooseTag = (s: string) => {
     setQuery(s)
     order('recent')
@@ -149,57 +152,31 @@ function Feed({ channel }: { channel?: string }) {
   }
   return (
     <div className="wb-space">
-      {board ? (
-        <Hero
-          motif={motif}
-          color={color}
-          label={'问辩社区  /  ' + boards[board].name}
-          title={boards[board].title}
-          desc={boards[board].intro}
-        >
+      <div className="page-head">
+        <div>
+          <h1>问辩社区</h1>
+          <p>谈一场答辩，交换项目灵感，认识有共同兴趣的同学。</p>
+        </div>
+        <div className="row wrap">
+          <a className="btn" href="#/people">
+            <UsersRound size={17} />
+            同好名片
+          </a>
           <StartPost
             to={compose}
-            label={board === 'defense' ? '提出问题' : board === 'campus' ? '发布邀约' : '交流想法'}
+            label={
+              board === 'defense'
+                ? '提出问题'
+                : board === 'campus'
+                  ? '发布邀约'
+                  : board === 'making'
+                    ? '交流想法'
+                    : '写篇帖子'
+            }
           />
-          {board === 'defense' && <To path="practice/compare">同题对照</To>}
-          {board === 'campus' ? (
-            <To path="people">找同好</To>
-          ) : (
-            <To path={board === 'making' ? 'works' : 'practice'}>
-              {board === 'making' ? '看看大家的作品' : '去练一道题'}
-            </To>
-          )}
-        </Hero>
-      ) : (
-        <>
-          <div className="page-head">
-            <div>
-              <h1>
-                {channel === 'mine'
-                  ? '我的发布'
-                  : channel === 'following'
-                    ? '关注动态'
-                    : '问辩社区'}
-              </h1>
-              <p>
-                {channel === 'mine'
-                  ? '管理你写过的帖子，回看同学们的回应。'
-                  : channel === 'following'
-                    ? '看看关注的同学最近在讨论什么。'
-                    : '谈一场答辩，交换项目灵感，认识有共同兴趣的同学。'}
-              </p>
-            </div>
-            <div className="row wrap">
-              <a className="btn" href="#/people">
-                <UsersRound size={17} />
-                同好名片
-              </a>
-              <StartPost />
-            </div>
-          </div>
-          {!channel && <Channels />}
-        </>
-      )}
+        </div>
+      </div>
+      <Channels board={board} />
       <Tabs
         label="社区分区"
         links={links}
@@ -208,6 +185,21 @@ function Feed({ channel }: { channel?: string }) {
       />
       <div className="wb-columns">
         <section className="stack" id="wb-feed-top">
+          {board && (
+            <div className="row apart wrap">
+              <h2>{boards[board].title}</h2>
+              <div className="row wrap">
+                {board === 'defense' && <To path="practice/compare">同题对照</To>}
+                {board === 'campus' ? (
+                  <To path="people">找同好</To>
+                ) : (
+                  <To path={board === 'making' ? 'works' : 'practice'}>
+                    {board === 'making' ? '看看大家的作品' : '去练一道题'}
+                  </To>
+                )}
+              </div>
+            </div>
+          )}
           <div className="wb-feed-bar">
             <SearchBox value={query} set={setQuery} placeholder="搜索帖子、作者、标签" />
             <Segments

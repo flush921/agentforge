@@ -20,6 +20,7 @@ import {
 const DAY = 86400_000
 export const lifetime = 30 * DAY
 const digest = (s: string) => createHash('sha256').update(s).digest('hex')
+
 export type DB = DatabaseSync
 export function openDatabase(filename: string) {
   if (filename !== ':memory:') mkdirSync(path.dirname(filename), { recursive: true })
@@ -27,6 +28,7 @@ export function openDatabase(filename: string) {
   db.exec(`PRAGMA foreign_keys=ON; PRAGMA busy_timeout=3000; PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS people(id TEXT PRIMARY KEY, name TEXT NOT NULL, handle TEXT UNIQUE COLLATE NOCASE, secret TEXT, created INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS sessions(hash TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,expires INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS model_sessions(session TEXT PRIMARY KEY REFERENCES sessions(hash) ON DELETE CASCADE,scope TEXT NOT NULL,expires INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS projects(id TEXT PRIMARY KEY, author TEXT NOT NULL REFERENCES people(id), updated INTEGER NOT NULL, version INTEGER NOT NULL, body TEXT NOT NULL, archived INTEGER DEFAULT 0);
  CREATE TABLE IF NOT EXISTS members(pid TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,uid TEXT NOT NULL REFERENCES people(id), PRIMARY KEY(pid,uid));
  CREATE INDEX IF NOT EXISTS by_user ON members(uid);
@@ -37,6 +39,24 @@ export function openDatabase(filename: string) {
  CREATE INDEX IF NOT EXISTS by_post ON comments(post,created);
  `)
   initializeCampus(db)
+  db.exec(`
+   CREATE TABLE IF NOT EXISTS stage_takes(
+     id TEXT PRIMARY KEY,pid TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     uid TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,shared INTEGER NOT NULL,
+     rev INTEGER NOT NULL,updated INTEGER NOT NULL,brief TEXT NOT NULL,body TEXT NOT NULL);
+   CREATE INDEX IF NOT EXISTS stage_takes_by_project ON stage_takes(pid,updated);
+   CREATE TABLE IF NOT EXISTS stage_speaker_notes(
+     pid TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+     uid TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+     doc TEXT NOT NULL,page INTEGER NOT NULL,note TEXT NOT NULL,PRIMARY KEY(pid,uid,doc,page));
+   CREATE TABLE IF NOT EXISTS wb_study(
+     uid TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,category TEXT NOT NULL,item TEXT NOT NULL,
+     body TEXT NOT NULL,created INTEGER NOT NULL,PRIMARY KEY(uid,category,item));
+   CREATE TABLE IF NOT EXISTS wb_drills(
+     id TEXT PRIMARY KEY,uid TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,item TEXT NOT NULL,
+     body TEXT NOT NULL,seconds INTEGER NOT NULL,choices TEXT NOT NULL,result TEXT NOT NULL,created INTEGER NOT NULL);
+   CREATE INDEX IF NOT EXISTS wb_drills_user ON wb_drills(uid,created DESC);
+  `)
   return db
 }
 let database: DB | undefined

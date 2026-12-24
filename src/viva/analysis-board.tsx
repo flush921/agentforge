@@ -20,6 +20,7 @@ import {
 import { type Issue, sourceKinds, judge, judges, keyOf, locate } from '@/defense/core'
 import { calculate, pct, routing, savings, toolSummary } from '@/defense/numbers'
 import { excerpt, unique } from '@/defense/retrieve'
+import { ReviewEntry } from './model-session'
 import { DocIcon, Face, useProject, useViva, IconButton } from './shared'
 import { pathFor } from './client'
 import { useReader, Sheet } from './evidence'
@@ -450,10 +451,10 @@ export function AnalysisBoard({
             >
               查看问题详情 <ArrowUpRight size={15} />
             </a>
-            <a className="enter-room" href={direct}>
+            <ReviewEntry issue={q} className="enter-room" href={direct}>
               <Play size={13} fill="currentColor" />
               开始评审 <ArrowRight size={16} />
-            </a>
+            </ReviewEntry>
           </div>
         </div>
       </div>

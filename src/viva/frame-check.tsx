@@ -20,8 +20,10 @@ function digits(input: string) {
 export function FrameCheck({
   movie,
   doc,
+  onSeek,
 }: {
   movie: RefObject<HTMLVideoElement | null>
+  onSeek: (time: number) => void
   doc: Material
 }) {
   const p = useProject()
@@ -184,17 +186,7 @@ export function FrameCheck({
         <div className="frame-reading">
           <div className="row apart">
             <strong>{stamp(offset + result.at)} · 画面与字幕</strong>
-            <button
-              type="button"
-              className="link"
-              onClick={() => {
-                const v = movie.current
-                if (v) {
-                  v.pause()
-                  v.currentTime = result.at
-                }
-              }}
-            >
+            <button type="button" className="link" onClick={() => onSeek(result.at)}>
               返回这一帧
             </button>
           </div>

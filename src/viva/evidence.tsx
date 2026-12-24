@@ -1,6 +1,6 @@
 import { TakeNote } from './campus/kit'
 import Image from 'next/image'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowUpRight,
   ChevronLeft,
@@ -126,10 +126,12 @@ export function PdfPage({
   source,
   page,
   mini = false,
+  onUnavailable,
 }: {
   source: Material
   page: number
   mini?: boolean
+  onUnavailable?: () => void
 }) {
   const {
     state: { actor },
@@ -175,13 +177,16 @@ export function PdfPage({
       if (!cancelled) ready('ready')
     }
     draw().catch(() => {
-      if (!cancelled) ready('error')
+      if (!cancelled) {
+        ready('error')
+        onUnavailable?.()
+      }
     })
     return () => {
       cancelled = true
       release?.()
     }
-  }, [source, actor.id, page, mini])
+  }, [source, actor.id, page, mini, onUnavailable])
   if (mini)
     return (
       <span className="lab-thumb is-pdf">
@@ -223,7 +228,19 @@ function cue(v: number) {
   const ms = Math.max(0, Math.floor(v * 1000))
   return new Date(ms).toISOString().slice(11, 23)
 }
-function Movie({ url, doc, n }: { url: string; doc: Material; n: number }) {
+export function Movie({
+  url,
+  doc,
+  n,
+  projecting = false,
+  onUnavailable,
+}: {
+  url: string
+  doc: Material
+  n: number
+  projecting?: boolean
+  onUnavailable?: () => void
+}) {
   const parts = doc.parts
   const movie = useRef<HTMLVideoElement>(null)
   const [captions, setCaptions] = useState<string>()
@@ -252,19 +269,23 @@ function Movie({ url, doc, n }: { url: string; doc: Material; n: number }) {
       URL.revokeObjectURL(src)
     }
   }, [parts])
-  useEffect(() => {
+  const seek = useCallback((time: number) => {
     const el = movie.current
     if (el && el.readyState > 0) {
       el.pause()
-      el.currentTime = at
+      el.currentTime = time
     }
-  }, [at])
+  }, [])
+  useEffect(() => seek(at), [at, seek])
   return (
     <>
       <video
         className="clip-view"
         src={url}
         ref={movie}
+        onError={(e) => {
+          if (e.target === e.currentTarget) onUnavailable?.()
+        }}
         controls
         preload="metadata"
         playsInline
@@ -274,28 +295,17 @@ function Movie({ url, doc, n }: { url: string; doc: Material; n: number }) {
       >
         {captions && <track kind="captions" src={captions} label="中文" srcLang="zh" default />}
       </video>
-      <FrameCheck movie={movie} doc={doc} />
+      {!projecting && <FrameCheck movie={movie} doc={doc} onSeek={seek} />}
     </>
   )
 }
-function Reader({
-  doc,
-  start,
-  onClose,
-  action,
-}: {
-  doc: Material
-  start: number
-  onClose?: () => void
-  action?: (r: LinkRef) => ReactNode
-}) {
+export function useOriginalUrl(doc: Material, enabled = true) {
   const {
     state: { actor },
   } = useViva()
-  const [n, jump] = useState(start)
   const [url, setUrl] = useState<string | null>()
-  const part = doc.parts[n]!
   useEffect(() => {
+    if (!enabled) return
     let current: string | undefined,
       active = true
     original(doc, actor.id)
@@ -312,7 +322,23 @@ function Reader({
       active = false
       if (current?.startsWith('blob:')) URL.revokeObjectURL(current)
     }
-  }, [doc, actor.id])
+  }, [doc, actor.id, enabled])
+  return url
+}
+function Reader({
+  doc,
+  start,
+  onClose,
+  action,
+}: {
+  doc: Material
+  start: number
+  onClose?: () => void
+  action?: (r: LinkRef) => ReactNode
+}) {
+  const [n, jump] = useState(start)
+  const url = useOriginalUrl(doc)
+  const part = doc.parts[n]!
   const rich = url && ['image', 'video', 'pdf'].includes(doc.kind)
   const nav = (
     <div className="part-nav">

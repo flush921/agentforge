@@ -144,7 +144,9 @@ export function professor(parent: Backdrop, id: Role, at: number, shop: Shop) {
   box(chair, '#dbb58c', [0, 0.11, 0.018], [1.39, 1.51, 0.28], 0.14)
   box(chair, '#ae775a', [0, -0.48, 0.27], [1.32, 0.21, 0.84], 0.1)
   // Tailored jacket, lapels, shirt and articulated arms.
-  const elbows: T.Group[] = []
+  const shoulders: T.Group[] = [],
+    elbows: T.Group[] = [],
+    hands: T.Group[] = []
   const body = group(base, [0, 1.19, 0])
   body.rotation.y = -at * 0.045
   oval(body, suit, [0, -0.03, 0], [0.565, 0.59, 0.333])
@@ -158,15 +160,19 @@ export function professor(parent: Backdrop, id: Role, at: number, shop: Shop) {
     const elbow: V = [s * 0.62, -0.024, 0.27]
     const shoulder: V = [s * 0.411, 0.26, 0.024]
     oval(body, suit, shoulder, [0.188, 0.193, 0.214])
-    stem(body, suit, shoulder, elbow, 0.187)
-    oval(body, suit, elbow, [0.186, 0.182, 0.175])
-    const joint = group(body, elbow)
+    const swivel = group(body, shoulder)
+    shoulders.push(swivel)
+    const arm = group(swivel, [-shoulder[0], -shoulder[1], -shoulder[2]])
+    stem(arm, suit, shoulder, elbow, 0.187)
+    oval(arm, suit, elbow, [0.186, 0.182, 0.175])
+    const joint = group(arm, elbow)
     elbows.push(joint)
     const lower = group(joint, [-elbow[0], -elbow[1], -elbow[2]])
     stem(lower, suit, elbow, wrist, 0.168)
     oval(lower, suit, wrist, [0.145, 0.152, 0.14])
     oval(lower, shirt, [wrist[0] - 0.038 * s, -0.047, 0.727], [0.133, 0.131, 0.11])
     const hand = group(lower, [wrist[0] - 0.145 * s, -0.062, 0.797])
+    hands.push(hand)
     hand.rotation.y = -s * 0.34
     oval(hand, face, [0, 0, 0], [0.167, 0.096, 0.122])
     for (let k = 0; k < 4; k++)
@@ -321,10 +327,10 @@ export function professor(parent: Backdrop, id: Role, at: number, shop: Shop) {
   box(tag, '#ffdd91', [0, 0, 0.026], [0.825, 0.24, 0.04], 0.017)
   box(tag, '#133d39', [0, 0, 0.05], [0.787, 0.214, 0.035], 0.009)
   for (const side of [-1, 1]) oval(tag, '#f5c47b', [side * 0.337, 0, 0.07], [0.015, 0.015, 0.01])
-  for (const item of [...eyes, lip, ...elbows]) item.userData.moving = true
+  for (const item of [...eyes, lip, ...shoulders, ...elbows]) item.userData.moving = true
   batchStatic(head, shop)
   batchStatic(body, shop)
-  return { head, eyes, lip, led, base, at, id, elbows, tag }
+  return { head, eyes, lip, led, base, at, id, shoulders, elbows, hands, tag, lift: 0 }
 }
 
 // Batch only rigid, immovable objects. Facial joints, controls and shadows remain separate.

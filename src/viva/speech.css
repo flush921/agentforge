@@ -1,0 +1,28 @@
+.speech-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.speech-inline .rp-speech {
+  padding: 4px 9px;
+  gap: 5px;
+  white-space: nowrap;
+  border-radius: 100px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  font-size: 13px;
+}
+.speech-inline .rp-speech:is(:hover, [data-phase='playing']) {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.speech-inline input[type='password'] {
+  min-height: 30px;
+  width: 86px;
+  font-size: 13px;
+  padding: 4px 9px;
+}
+.prompt > .row:has(.speech-inline),
+.prompt > .row > .row:has(.speech-inline) {
+  flex-wrap: wrap;
+}

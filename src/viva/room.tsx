@@ -66,12 +66,14 @@ import {
 import { pathFor } from './client'
 import { Citations, NoMaterials, EvidencePicker, Sheet } from './evidence'
 import { OpenLab } from './calculation'
+import { ModelSwitch, usePanelEntry } from './model-session'
 import { Challenge, ModelNote, PreparationView } from './followup'
 import { TaskForm } from './team'
 import { VoiceInput } from './voice'
 import type { Stage } from './stage'
 import { qualityLabel, type Angle } from './stage-view'
 
+import { Speech } from './speech'
 function Theater({
   role,
   choose,
@@ -386,7 +388,8 @@ function QuestionRail({ issue, step }: { issue: Issue; step: (n: number) => void
 }
 export function Room() {
   const p = useProject()
-  const { route, show } = useViva()
+  const { route, show, state: roomState, busy: preparing } = useViva()
+  const enterAI = usePanelEntry()
   const first = p.issues.find((q) => !resolved(q)) ?? p.issues[0]
   const [start] = useState(first?.id)
   const q = p.issues.find((x) => x.id === (route.item ?? start)) ?? first
@@ -450,6 +453,7 @@ export function Room() {
               <div className="row">
                 <span className="chip">{follow ? '评委追问' : '评委提问'}</span>
                 <strong>{judge(q.role).name}</strong>
+                <Speech key={cue} text={question} role={q.role} />
               </div>
               <a className="link evidence-shortcut" href={'#/' + pathFor(p.id, 'graph', q.id)}>
                 <Network size={15} />
@@ -463,6 +467,34 @@ export function Room() {
                 <p>{q.question}</p>
               </details>
             )}
+            {roomState.gated && (
+              <div className="row wrap wb-question-origin">
+                <span>
+                  {follow
+                    ? p.answers.findLast((a) => a.issue === q.id)?.mode === 'model'
+                      ? '模型追问'
+                      : '历史追问'
+                    : q.origin === 'model'
+                      ? '模型出题'
+                      : q.origin === 'team'
+                        ? '团队提问'
+                        : q.origin === 'example'
+                          ? '案例原题'
+                          : '材料练习题'}
+                </span>
+                {roomState.aiActive && q.origin !== 'model' && (
+                  <button
+                    type="button"
+                    className="link"
+                    disabled={preparing}
+                    onClick={() => void enterAI(q.role, q.title)}
+                  >
+                    <Sparkles size={14} />
+                    现场出新题
+                  </button>
+                )}
+              </div>
+            )}
             <h2 key={cue} aria-live="polite">
               {question}
             </h2>
@@ -471,6 +503,10 @@ export function Room() {
                 <button className="link" onClick={() => show(<Queue issue={q.id} />)}>
                   <List size={17} />第 {i + 1} / {p.issues.length} 题
                 </button>
+                <a className="link" href={'#/rehearse/' + p.id}>
+                  <Presentation size={15} />
+                  去路演
+                </a>
                 <IconButton
                   icon={ChevronLeft}
                   label="上一题"
@@ -540,7 +576,7 @@ function readDraft(key: string, q: Issue): AnswerDraft {
 function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => void }) {
   const p = useProject()
   const {
-    state: { actor, live: configured },
+    state: { actor, live: configured, aiActive, gated },
     run,
     busy,
     notify,
@@ -559,8 +595,8 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
   }, [recording])
   const [writing, begin] = useState(false)
   const [elapsed, elapsedTo] = useState(draft.elapsed)
-  const [live, setModel] = useState(false)
-  const [access, code] = useState('')
+  const [preferred, setModel] = useState(false)
+  const live = gated ? !!aiActive : preferred
   const [selecting, pick] = useState(false)
   const [saved, persist] = useState(true)
   const started = useRef(0)
@@ -612,7 +648,6 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
       duration: elapsed,
       amend,
       live,
-      access: live ? access : undefined,
     })
     if (result?.project) {
       try {
@@ -621,7 +656,6 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
       setReply(true)
       reset()
       write('')
-      code('')
       setModel(false)
     }
   }
@@ -813,7 +847,9 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
             {live ? <Sparkles size={16} /> : <MessageSquareText size={15} />}
             {live ? 'AI 复核' : '本地规则复核'}
           </span>
-          {configured ? (
+          {configured && gated ? (
+            <ModelSwitch />
+          ) : configured ? (
             <label className="row">
               <input type="checkbox" checked={live} onChange={(e) => setModel(e.target.checked)} />
               启用 AI
@@ -822,11 +858,7 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
             <small>模型未启用</small>
           )}
         </div>
-        {live && (
-          <ModelNote access={access} set={code}>
-            同时会发送本题前两轮回答摘要。
-          </ModelNote>
-        )}
+        {live && !aiActive && <ModelNote>同时会发送本题前两轮回答摘要。</ModelNote>}
         <button type="submit" className="btn primary" disabled={busy || recording || !body.trim()}>
           {busy ? (
             <LoaderCircle size={17} className="spin" />
@@ -835,7 +867,7 @@ function Practice({ q, last, next }: { q: Issue; last?: Answer; next?: () => voi
           ) : (
             <Send size={16} />
           )}
-          {live ? '同意并' : ''}
+          {live && !aiActive ? '同意并' : ''}
           {amend ? '提交修订稿' : '提交回答'}
         </button>
       </div>

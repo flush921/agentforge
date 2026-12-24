@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { noteNetwork, plain } from './note-network'
 import './note-map.css'
+import { Miniature } from './art'
 import Markdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import {
@@ -894,15 +895,16 @@ function DraftShelf() {
     </div>
   )
 }
-function LinksView({ anchor }: { anchor?: string }) {
+function LinksView({
+  anchor,
+  mode,
+  choose,
+}: {
+  anchor?: string
+  mode: 'sample' | 'mine'
+  choose: (v: 'sample' | 'mine') => void
+}) {
   const { state } = useViva()
-  const [mode, choose] = useState<'mine' | 'sample'>(() =>
-    anchor === 'examples' ||
-    fieldbook.some((n) => n.id === anchor) ||
-    !state.campus.notes.some((n) => !n.trash)
-      ? 'sample'
-      : 'mine',
-  )
   const sample = mode === 'sample'
   const graph = useMemo(
     () =>
@@ -918,32 +920,7 @@ function LinksView({ anchor }: { anchor?: string }) {
   )
   const count = graph.vertices.filter((v) => v.page).length
   return (
-    <div className="wb-space nm-page">
-      <div className="nm-heading">
-        <div className="row wrap">
-          <h1>笔记关联图谱</h1>
-          <small>
-            {sample ? '只读示范' : '仅自己可见'} · {count} 篇笔记
-          </small>
-        </div>
-        <WriterLink />
-      </div>
-      <Tabs
-        label="笔记分区"
-        links={noteTabs}
-        current="notes/links"
-        action={
-          <Segments
-            value={mode}
-            choose={choose}
-            label="关联来源"
-            items={[
-              ['mine', '个人图谱'],
-              ['sample', '示范图谱'],
-            ]}
-          />
-        }
-      />
+    <>
       {count ? (
         <NoteMap key={mode} graph={graph} sample={sample} anchor={anchor} />
       ) : (
@@ -958,7 +935,7 @@ function LinksView({ anchor }: { anchor?: string }) {
           </button>
         </Empty>
       )}
-    </div>
+    </>
   )
 }
 function Shelf({ notes }: { notes: NotebookEntry[] }) {
@@ -1058,9 +1035,17 @@ export function Notes() {
   const [q, find] = useState('')
   const [sort, order] = useState<'latest' | 'pinned' | 'source'>('latest')
   const notes = state.campus.notes.filter((n) => !n.trash)
-  if (item === 'links') return <LinksView anchor={detail} />
-  if (item === 'examples') return <SampleBook page={detail} />
-  if (item === 'recover' && detail) return <Editor recover={detail} />
+  const links = item === 'links'
+  const [source, changeSource] = useState<{ anchor?: string; mode: 'sample' | 'mine' }>()
+  const mode =
+    source && source.anchor === detail
+      ? source.mode
+      : detail === 'examples' || fieldbook.some((n) => n.id === detail) || !notes.length
+        ? 'sample'
+        : 'mine'
+  const choose = (mode: 'sample' | 'mine') => changeSource({ anchor: detail, mode })
+  if (item === 'examples') return <SampleBook key={detail} page={detail} />
+  if (item === 'recover' && detail) return <Editor key={detail} recover={detail} />
   if (item === 'edit' || item === 'new' || item === 'recall') {
     const n = notes.find((n) => n.id === detail)
     if (item !== 'new' && !n) return <Missing path="notes" label="返回笔记" />
@@ -1073,7 +1058,7 @@ export function Notes() {
       />
     )
   }
-  if (item && !['templates', 'trash', 'books', 'drafts'].includes(item)) {
+  if (item && !links && !['templates', 'trash', 'books', 'drafts'].includes(item)) {
     const n = notes.find((n) => n.id === item)
     return n ? <Reader key={n.id} n={n} /> : <Missing path="notes" label="返回笔记" />
   }
@@ -1086,47 +1071,68 @@ export function Notes() {
     trash = item === 'trash'
   const tags = [...new Set(notes.flatMap((n) => n.tags))].slice(0, 12)
   return (
-    <div className="wb-space">
-      <Hero
-        motif="notebook"
-        label="私人笔记"
-        title={
-          item === 'drafts'
-            ? '继续上次的写作'
-            : template
-              ? '从一个好问题开始'
-              : trash
-                ? '回收站'
-                : item === 'books'
-                  ? '我的书架'
-                  : '把想法留在这里'
-        }
-        desc={
-          item === 'drafts'
-            ? '未保存的修改只保留在当前标签页，关闭标签页或退出账号前请保存。'
-            : template
-              ? '挑一种写法，带着提示开始写。'
-              : trash
-                ? '移除的笔记可以恢复。确认永久删除后无法找回。'
-                : '从项目材料、评委追问和同学作品摘记，随时回到当时的出处。'
-        }
-      >
-        <WriterLink />
-        {!template && <To path="notes/templates">选一个模板</To>}
-        <To path="notes/examples">翻阅示范笔记</To>
-      </Hero>
+    <div className="wb-space nm-page">
+      <div className="nm-heading ink-jade">
+        <div className="row wrap">
+          <div className="nm-emblem">
+            <Miniature motif="notebook" />
+          </div>
+          <div>
+            <h1>{links ? '笔记关联图谱' : '私人笔记'}</h1>
+            <small className="row">
+              {links && mode === 'sample' ? (
+                <>
+                  <Network size={13} />
+                  只读示范 · {fieldbook.length} 篇
+                </>
+              ) : (
+                <>
+                  <LockKeyhole size={13} />
+                  仅自己可见 · {notes.length} 篇
+                </>
+              )}
+            </small>
+          </div>
+        </div>
+        <div className="row nm-actions">
+          <To path="notes/templates">选一个模板</To>
+          <To path="notes/examples">翻阅示范笔记</To>
+          <WriterLink />
+        </div>
+      </div>
       <Tabs
         label="笔记分区"
         links={noteTabs}
         current={item ? 'notes/' + item : 'notes'}
         action={
-          <small className="row">
-            <LockKeyhole size={14} />
-            仅自己可见 · {notes.length} 篇
-          </small>
+          links ? (
+            <Segments
+              value={mode}
+              choose={choose}
+              label="关联来源"
+              items={[
+                ['mine', '个人图谱'],
+                ['sample', '示范图谱'],
+              ]}
+            />
+          ) : (
+            <small className="nm-message">
+              {item === 'drafts'
+                ? '草稿仅保留在当前标签页，关闭前请保存。'
+                : trash
+                  ? '笔记可以恢复，永久删除后无法找回。'
+                  : template
+                    ? '挑一种写法，带着提示开始写。'
+                    : item === 'books'
+                      ? '按笔记本查阅和整理。'
+                      : '从项目、追问和同学作品摘记，回到当时的出处。'}
+            </small>
+          )
         }
       />
-      {template ? (
+      {links ? (
+        <LinksView key={detail} mode={mode} choose={choose} anchor={detail} />
+      ) : template ? (
         <TemplateCards />
       ) : item === 'drafts' ? (
         <DraftShelf />

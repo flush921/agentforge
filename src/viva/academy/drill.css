@@ -1,0 +1,250 @@
+.ad {
+  display: grid;
+  gap: 20px;
+}
+.ad-desk {
+  display: grid;
+  grid-template-columns: 1fr 1.7fr;
+  gap: 18px;
+}
+.ad-dots,
+.ad-forbid,
+.ad-judge,
+.ad-twist,
+.ad-option,
+.ad-seq > div {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ad-dots a {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  color: var(--muted);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+.ad-dots a.done {
+  background: var(--pale);
+  color: var(--accent);
+}
+.ad-dots a[aria-current] {
+  background: #076a58;
+  color: white;
+}
+.ad-prompt {
+  background:
+    radial-gradient(ellipse at 25% 60%, #4f818079, transparent 60%),
+    linear-gradient(142deg, #12483f, #0b2c38);
+  color: #e0f2ee;
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 27px;
+  box-shadow: var(--ac-shadow);
+}
+.ad-prompt .ac-row {
+  font-size: 13px;
+  color: #ffe4ad;
+  letter-spacing: 0.07em;
+}
+.ad-prompt h2 {
+  font-size: 26px;
+  color: #fff;
+}
+.ad-prompt p {
+  color: #d3ece7;
+}
+.ad-hourglass {
+  width: clamp(145px, 15vw, 210px);
+  aspect-ratio: 1;
+  position: relative;
+  color: #9befd7;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: auto;
+  flex-shrink: 0;
+  background: radial-gradient(circle, #91ffe115 52%, #b2ffea09 61%, transparent 62%);
+}
+.ad-hourglass svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.ad-hourglass circle {
+  transition: stroke-dashoffset 0.3s;
+}
+.ad-hourglass strong {
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: #fff9d8;
+  font-size: 31px;
+  font-variant-numeric: tabular-nums;
+}
+.ad-hourglass small {
+  color: #b5e3dd;
+  font-size: 12px;
+}
+.ad-judge {
+  padding-top: 18px;
+  border-top: 1px solid #efffff33;
+  gap: 13px;
+}
+.ad-judge :where(strong, span) {
+  display: block;
+  color: #fff;
+}
+.ad-judge span {
+  font-size: 12px;
+  color: #c7e2e2;
+}
+.ad-judge > .link {
+  margin-left: auto;
+  color: #b3eddf;
+  font-size: 13px;
+}
+.ac-panel.ad-response {
+  padding: clamp(20px, 2.4vw, 34px);
+  justify-content: center;
+  gap: 17px;
+  min-height: 478px;
+}
+.ad-response h3 {
+  font-size: 20px;
+  line-height: 1.65;
+}
+.ad-response textarea {
+  line-height: 1.7;
+}
+.ad-twist,
+.ad-forbid {
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ad-twist {
+  border: 1px dashed var(--line);
+  border-radius: 13px;
+  padding: 12px;
+}
+.ad-twist.show {
+  background: #fff0d7;
+  color: #794614;
+  animation: ac-in 0.25s;
+}
+.ad-forbid b {
+  color: var(--body);
+  border-radius: 7px;
+  padding: 4px 8px;
+  background: var(--soft);
+}
+.ad-forbid b.caught {
+  color: #ac3518;
+  background: #fedcd2;
+}
+.ad-option,
+.ad-feedback,
+.ad-seq {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 15px;
+  background: color-mix(in srgb, var(--paper) 86%, transparent);
+  text-align: left;
+  gap: 12px;
+}
+.ad-option[aria-pressed='true'],
+.ad-option:hover {
+  background: var(--pale);
+  border-color: var(--accent);
+}
+.ad-option span,
+.ad-seq b {
+  font: 640 13px/1 var(--font);
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  background: var(--soft);
+  color: var(--accent);
+  border-radius: 50%;
+}
+.ad-option svg {
+  margin-left: auto;
+  color: var(--accent);
+}
+.ad-feedback,
+.ad-seq {
+  display: grid;
+  gap: 9px;
+  font-size: 14px;
+  background: var(--pale);
+  animation: ac-in 0.3s;
+}
+.ad-feedback h3 {
+  font-size: 18px;
+}
+.ad-seq {
+  background: var(--soft);
+}
+.ad-seq b {
+  background: var(--paper);
+}
+.ad-response button.link {
+  align-self: start;
+}
+@media (max-width: 760px) {
+  .ad-desk {
+    grid-template-columns: 1fr;
+  }
+  .ad-prompt {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    padding: 19px;
+    gap: 9px;
+  }
+  .ad-prompt > * {
+    grid-column: 1;
+  }
+  .ad-hourglass {
+    grid-column: 2;
+    grid-row: 1/4;
+    width: 103px;
+  }
+  .ad-hourglass strong {
+    font-size: 20px;
+  }
+  .ad-prompt .ad-judge {
+    grid-column: 1/-1;
+  }
+  .ad-prompt h2 {
+    font-size: 21px;
+  }
+  .ac-panel.ad-response {
+    min-height: 0;
+    padding: 17px;
+    gap: 12px;
+  }
+  .ad-response h3 {
+    font-size: 17px;
+  }
+  .ad-dots {
+    gap: 4px;
+  }
+  .ad-dots a {
+    width: 29px;
+    height: 29px;
+  }
+  .ad-prompt .ac-row svg {
+    display: none;
+  }
+}

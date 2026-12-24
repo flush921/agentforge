@@ -1,0 +1,300 @@
+.mentor-bench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(299px, 33%);
+  padding: clamp(23px, 2.18vw, 33px) clamp(24px, 3vw, 45px) 19px;
+  align-items: center;
+  gap: 22px 58px;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 27px;
+  background:
+    radial-gradient(ellipse at 90% 58%, var(--w-foam) 0, transparent 54%),
+    linear-gradient(134deg, var(--paper), var(--w-pale));
+  border: 1px solid color-mix(in srgb, var(--w-mid) 26%, var(--line));
+  box-shadow:
+    var(--shadow),
+    inset 0 1px 1px #fff4;
+}
+.mentor-bench:before {
+  content: '';
+  position: absolute;
+  right: -18%;
+  top: -156%;
+  width: 61%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 1px solid #fff6;
+  box-shadow:
+    0 15px #fffcf412,
+    0 33px #ffffff17,
+    0 44px #ffffff23;
+  z-index: -1;
+}
+.mentor-copy {
+  display: grid;
+  gap: 15px;
+  min-width: 0;
+}
+.mentor-intro,
+.mentor-seats,
+.mentor-links,
+.mentor-totals {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.mentor-intro {
+  justify-content: space-between;
+}
+.mentor-intro .link {
+  font-size: 13px;
+  color: var(--w-deep);
+}
+.mentor-voice {
+  animation: mentor-in 0.32s ease-out both;
+}
+.mentor-voice h1,
+.mentor-voice h3 {
+  font-size: clamp(21px, 2vw, 29px);
+  line-height: 1.45;
+  color: var(--w-ink);
+  letter-spacing: -0.02em;
+}
+.mentor-voice p {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--body);
+}
+.mentor-copy .mentor-options {
+  gap: 18px;
+}
+.mentor-options .link,
+.mentor-links .link {
+  font-size: 14px;
+  color: var(--w-deep);
+}
+.mentor-options .link[aria-pressed='true'] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+.mentor-audience {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  justify-self: center;
+  max-width: 376px;
+}
+.mentor-curve,
+.mentor-curve:before,
+.mentor-curve:after {
+  position: absolute;
+  inset: 2% 7% 6%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--w-mid) 60%, transparent);
+  transform: rotate(-11deg);
+  z-index: -1;
+}
+.mentor-curve {
+  background: radial-gradient(ellipse at 65% 42%, #fff9, transparent 70%);
+}
+.mentor-curve:before,
+.mentor-curve:after {
+  content: '';
+  transform: rotate(27deg);
+  inset: 9% -9%;
+  border-color: #fff9;
+}
+.mentor-curve:after {
+  width: 13px;
+  aspect-ratio: 1;
+  top: 32%;
+  left: auto;
+  right: -3%;
+  background: radial-gradient(circle at 23% 18%, white, #f5c258 65%, #975924);
+  box-shadow: 0 0 0 6px #fff2;
+}
+.mentor-seats {
+  align-items: flex-end;
+  justify-content: center;
+  padding-block: 9px;
+  gap: 7px;
+}
+.mentor-seats button {
+  position: relative;
+  text-align: center;
+  display: grid;
+  justify-items: center;
+  width: 29%;
+  min-width: 70px;
+  transition: transform 0.36s cubic-bezier(0.17, 0.78, 0.35, 1.4);
+  isolation: isolate;
+}
+.mentor-cameo {
+  width: 100%;
+  aspect-ratio: 1/1.15;
+  position: relative;
+  overflow: hidden;
+  transform-origin: center bottom;
+  transition: transform 0.27s ease;
+  filter: drop-shadow(0 7px 7px #16433824);
+}
+.mentor-seats button[aria-pressed='true'] {
+  z-index: 1;
+  transform: scale(1.16) translateY(-5%);
+}
+.mentor-seats button:hover .mentor-cameo,
+.mentor-seats button[aria-pressed='true'] .mentor-cameo {
+  transform: rotate(var(--lean, 0deg)) translateY(-3px);
+}
+.mentor-seats button span {
+  margin-top: -13px;
+  position: relative;
+  color: var(--ink);
+  padding: 5px 13px;
+  font-size: 13px;
+  line-height: 1.3;
+  border-radius: 11px;
+  box-shadow: var(--glass-rim), var(--glass-rise);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  backdrop-filter: blur(12px);
+}
+.mentor-seats button[aria-pressed='true'] span {
+  color: #ffdfa1;
+  background: linear-gradient(140deg, #265c54, #113a3a);
+  box-shadow:
+    inset 0 0 0 1px #ffd37db3,
+    0 4px 7px #134a3738;
+}
+.mentor-audience small {
+  display: block;
+  text-align: center;
+  color: var(--w-ink);
+  margin-top: 12px;
+  font-size: 12px;
+}
+.mentor-links {
+  grid-column: 1/-1;
+  flex-wrap: wrap;
+  padding-top: 16px;
+  gap: 13px 25px;
+  border-top: 1px solid color-mix(in srgb, var(--w-mid) 31%, transparent);
+}
+.mentor-totals {
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--body);
+  font-size: 13px;
+}
+.mentor-totals strong {
+  font-size: 17px;
+  color: var(--w-ink);
+}
+.mentor-reflect .mentor-voice h3 {
+  font-size: 21px;
+}
+html[data-theme='night'] .mentor-curve {
+  background: radial-gradient(ellipse at 56% 45%, #ffd88331, transparent 68%);
+}
+@keyframes mentor-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@media (max-width: 940px) {
+  .mentor-bench {
+    grid-template-columns: minmax(0, 1fr) 266px;
+    gap: 18px 28px;
+  }
+  .mentor-bench .wb-kicker {
+    letter-spacing: normal;
+  }
+  .mentor-links {
+    gap: 10px 15px;
+  }
+}
+@media (max-width: 740px) {
+  .mentor-bench {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+    padding: 16px 18px;
+    border-radius: 21px;
+  }
+  .mentor-audience {
+    order: -1;
+    max-width: 265px;
+    align-self: center;
+  }
+  .mentor-audience small {
+    margin-top: 6px;
+    font-size: 11px;
+  }
+  .mentor-seats {
+    padding-block: 3px;
+    gap: 10px;
+  }
+  .mentor-seats button {
+    width: 25%;
+  }
+  .mentor-seats button span {
+    font-size: 12px;
+    padding: 4px 11px;
+  }
+  .mentor-intro .wb-kicker,
+  .mentor-intro .link {
+    font-size: 12px;
+  }
+  .mentor-intro {
+    gap: 5px;
+  }
+  .mentor-copy {
+    gap: 10px;
+  }
+  .mentor-copy .mentor-options {
+    gap: 11px;
+  }
+  .mentor-voice h1 {
+    font-size: 20px;
+  }
+  .mentor-options .link,
+  .mentor-links .link {
+    font-size: 13px;
+  }
+  .mentor-options .btn,
+  .mentor-links .btn {
+    font-size: 13px;
+    padding: 9px 11px;
+  }
+  .mentor-totals {
+    gap: 4px 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mentor-voice {
+    animation: none;
+  }
+  .mentor-seats button,
+  .mentor-cameo {
+    transition: none;
+  }
+}
+
+@media (max-width: 620px) {
+  .mentor-bench + .wb-tabs-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .mentor-bench + .wb-tabs-line .wb-tabs-wrap {
+    max-width: 100%;
+  }
+  .mentor-bench + .wb-tabs-line .hint {
+    padding-left: 6px;
+  }
+  .mentor-seats {
+    padding-top: 10px;
+  }
+}

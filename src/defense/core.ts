@@ -293,6 +293,8 @@ export type Snapshot = {
   project?: SessionProject
   live: boolean
   gated: boolean
+  aiActive?: boolean
+  speech?: boolean
   invite?: string
   notice?: string
 }
@@ -397,7 +399,8 @@ export const commandSchema = z.discriminatedUnion('op', [
 ])
 export type Command = z.infer<typeof commandSchema>
 type Unwrap<T> = T extends { pid: string; version: number } ? Omit<T, 'pid' | 'version'> : T
-export type Intent = Unwrap<Command>
+export type Intent =
+  Unwrap<Command> | { op: 'modelAccess'; enabled: boolean; access?: string; pid?: string }
 export function resolved(x: Issue) {
   return x.status === 'justified' || x.status === 'revised'
 }

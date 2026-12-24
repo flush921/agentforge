@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { ReviewEntry } from './model-session'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   FileText,
   MessageCircleQuestion,
@@ -90,6 +91,54 @@ function makeGraph(p: SessionProject, qs: Issue[]) {
   }
 }
 
+function Inspector({
+  count,
+  title,
+  children,
+  related,
+  actions,
+}: {
+  count: number
+  title?: string
+  children: ReactNode
+  related: ReactNode
+  actions?: ReactNode
+}) {
+  const [tab, setTab] = useState<'node' | 'links'>('node')
+  const list = tab === 'links' && count > 0
+  return (
+    <aside className="card graph-inspector" aria-label="节点信息">
+      {count > 0 && (
+        <div className="graph-info-switch">
+          <Segments
+            value={tab}
+            choose={setTab}
+            label="节点内容"
+            items={[
+              ['node', '节点详情'],
+              ['links', '关联节点 · ' + count],
+            ]}
+          />
+        </div>
+      )}
+      <div className="stack graph-info-body" key={list ? 'list' : 'detail'}>
+        {list ? (
+          <>
+            <div className="graph-info-title">
+              <Network size={16} />
+              <strong>{title}</strong>
+            </div>
+            <div className="stack tight graph-relations">{related}</div>
+          </>
+        ) : (
+          children
+        )}
+      </div>
+      {!list && actions}
+    </aside>
+  )
+}
+
 export function EvidenceGraph({ track }: { track: (id: string) => void }) {
   const { route, show } = useViva()
   const p = useProject()
@@ -130,6 +179,9 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
       (e.from === selected || e.to === selected),
   )
   const linked = new Map(relations.map((e) => [e.from === selected ? e.to : e.from, e.relation]))
+  const neighbors = showing
+    .filter((n) => linked.has(n.key))
+    .sort((a, b) => Number(b.kind === 'concept') - Number(a.kind === 'concept'))
   const concept = topics.find((t) => t.key === selected)
   const q = qs.find((q) => selected === q.id)
   const edit = q && hasForgeEdits(p) ? editKeyFor(q) : undefined
@@ -321,7 +373,54 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
               </>
             )}
           </div>
-          <aside className="card padded stack" key={selected}>
+          <Inspector
+            key={selected}
+            title={showing.find((n) => n.key === selected)?.title}
+            count={neighbors.length}
+            actions={
+              q && (
+                <div className="graph-info-actions">
+                  <ReviewEntry
+                    issue={q}
+                    href={'#/' + pathFor(p.id, 'room', q.id)}
+                    className="btn primary"
+                  >
+                    开始评审
+                  </ReviewEntry>
+                  <button className="btn" onClick={() => show(<TaskForm issue={q.id} />)}>
+                    <ClipboardCheck size={16} />
+                    转为任务
+                  </button>
+                  <IconButton
+                    icon={Focus}
+                    aria-pressed={!!focus}
+                    onClick={() => scope(focus ? '' : q.id)}
+                    label={focus ? '查看全部问题' : '仅看这条问题'}
+                  />
+                </div>
+              )
+            }
+            related={neighbors.map((n) => (
+              <button
+                key={n.key}
+                type="button"
+                className="row graph-link"
+                onClick={() => pick(n.key)}
+              >
+                <span className="relation" style={{ borderLeftColor: orbitLegend[n.kind].color }}>
+                  {linked.get(n.key)}
+                </span>
+                <span className="flex1">
+                  <small>{orbitLegend[n.kind].title}</small>
+                  <span>
+                    {n.title}
+                    {n.kind === 'source' ? ' · ' + n.sub : ''}
+                  </span>
+                </span>
+                <ArrowUpRight size={15} />
+              </button>
+            ))}
+          >
             {concept && (
               <>
                 <div className="row apart">
@@ -362,17 +461,6 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
                   </div>
                 )}
                 <Citations refs={q.refs} compact />
-                <To path={pathFor(p.id, 'room', q.id)} bold>
-                  开始评审
-                </To>
-                <button className="btn" onClick={() => show(<TaskForm issue={q.id} />)}>
-                  <ClipboardCheck size={16} />
-                  转为任务
-                </button>
-                <button className="link" onClick={() => scope(focus ? '' : q.id)}>
-                  <Focus size={15} />
-                  {focus ? '查看全部问题' : '仅看这条问题'}
-                </button>
               </>
             )}
             {ref && (
@@ -408,30 +496,7 @@ export function EvidenceGraph({ track }: { track: (id: string) => void }) {
                 </To>
               </>
             )}
-            {linked.size > 0 && (
-              <div className="stack tight">
-                <h4>关联节点 · {linked.size}</h4>
-                {showing
-                  .filter((n) => linked.has(n.key))
-                  .sort((a, b) => Number(b.kind === 'concept') - Number(a.kind === 'concept'))
-                  .map((n) => (
-                    <button key={n.key} className="row graph-link" onClick={() => pick(n.key)}>
-                      <span
-                        className="relation"
-                        style={{ borderLeftColor: orbitLegend[n.kind].color }}
-                      >
-                        {linked.get(n.key)}
-                      </span>
-                      <span className="clip flex1">
-                        {n.title}
-                        {n.kind === 'source' ? ' · ' + n.sub : ''}
-                      </span>
-                      <ArrowUpRight size={15} />
-                    </button>
-                  ))}
-              </div>
-            )}
-          </aside>
+          </Inspector>
         </div>
       )}
     </>

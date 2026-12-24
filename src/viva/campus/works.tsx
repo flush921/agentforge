@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -46,6 +46,7 @@ import {
 import { Comments, CopyLink, RemovePost } from './forum'
 import { Miniature } from './art'
 import { Bring } from './bring'
+import { Exhibit } from './exhibit'
 
 const workTabs = [
   ['works', '全部作品'],
@@ -132,6 +133,9 @@ export function Works() {
   const { route, state } = useViva()
   const { works } = useWorks()
   const { item, detail } = route
+  if (route.section === 'reviews') {
+    return !item || item === 'sent' || item === 'received' ? <Gallery /> : <Reviews key={item} />
+  }
   if (item === 'new') return <SelectWork />
   if (item === 'publish') {
     if (state.actor.guest) return <SignIn title="登录后发布公开作品" />
@@ -150,13 +154,15 @@ export function Works() {
   if (p) return <WorkPage key={p.id} p={p} />
   if (item && !['mine', 'shared', 'featured'].includes(item))
     return <Missing path="works" label="返回展厅" />
-  return <Gallery key={item} />
+  return <Gallery />
 }
 function Gallery() {
   const {
-    route: { item },
+    route: { item, section },
     state: { actor },
   } = useViva()
+  const reviews = section === 'reviews'
+  const bar = useRef<HTMLDivElement>(null)
   const [query, find] = useState('')
   const [sort, order] = useState<'new' | 'rated' | 'unrated'>('new')
   const { works, feedback, average } = useWorks()
@@ -174,56 +180,69 @@ function Gallery() {
   )
   return (
     <div className="wb-space">
-      <Hero
-        motif="stage"
-        label="作品展厅"
-        title="看看别人怎样解决问题"
-        desc="逛一件作品，听听设计取舍，留下一个创作者能接着做的建议。"
-      >
-        <StartPost to="works/new" label="发布作品" />
-        <To path="reviews">去互评中心</To>
-      </Hero>
-      <WorkTabs current={item ? 'works/' + item : 'works'} />
-      <div className="wb-feed-bar">
-        <SearchBox value={query} set={find} placeholder="找项目、作者、领域…" />
-        <Segments
-          label="作品排序"
-          value={sort}
-          choose={order}
-          items={[
-            ['new', '最新'],
-            ['rated', '口碑'],
-            ['unrated', '等首评'],
-          ]}
-        />
+      <Exhibit
+        works={works}
+        reviewing={reviews}
+        browse={() =>
+          requestAnimationFrame(() =>
+            bar.current?.scrollIntoView({
+              block: 'start',
+              behavior: matchMedia('(prefers-reduced-motion:reduce)').matches
+                ? 'instant'
+                : 'smooth',
+            }),
+          )
+        }
+      />
+      <div ref={bar}>
+        <WorkTabs current={reviews ? 'reviews' : item ? 'works/' + item : 'works'} />
       </div>
-      {list.length ? (
-        <div className="wb-grid">
-          {list.map((p) => (
-            <WorkCard key={p.id} p={p} />
-          ))}
-        </div>
-      ) : item === 'mine' && actor.guest ? (
-        <SignIn />
+      {reviews ? (
+        <Reviews />
       ) : (
-        <Empty
-          icon={GalleryVerticalEnd}
-          title={
-            query
-              ? '没有匹配的作品'
-              : item === 'mine'
-                ? '为你的项目保留一个展位'
-                : '还没有符合条件的作品'
-          }
-          desc="可以先逛精选案例，或者把自己的一个项目介绍给大家。"
-        >
-          <div className="row wrap">
-            <a className="btn" href="#/works/featured">
-              逛精选案例
-            </a>
-            <StartPost to="works/new" label="发布作品" />
+        <>
+          <div className="wb-feed-bar">
+            <SearchBox value={query} set={find} placeholder="找项目、作者、领域…" />
+            <Segments
+              label="作品排序"
+              value={sort}
+              choose={order}
+              items={[
+                ['new', '最新'],
+                ['rated', '口碑'],
+                ['unrated', '等首评'],
+              ]}
+            />
           </div>
-        </Empty>
+          {list.length ? (
+            <div className="wb-grid">
+              {list.map((p) => (
+                <WorkCard key={p.id} p={p} />
+              ))}
+            </div>
+          ) : item === 'mine' && actor.guest ? (
+            <SignIn />
+          ) : (
+            <Empty
+              icon={GalleryVerticalEnd}
+              title={
+                query
+                  ? '没有匹配的作品'
+                  : item === 'mine'
+                    ? '为你的项目保留一个展位'
+                    : '还没有符合条件的作品'
+              }
+              desc="可以先逛精选案例，或者把自己的一个项目介绍给大家。"
+            >
+              <div className="row wrap">
+                <a className="btn" href="#/works/featured">
+                  逛精选案例
+                </a>
+                <StartPost to="works/new" label="发布作品" />
+              </div>
+            </Empty>
+          )}
+        </>
       )}
     </div>
   )
@@ -896,7 +915,7 @@ function Rubric({ p, old }: { p: Post; old?: Critique }) {
     </form>
   )
 }
-export function Reviews() {
+function Reviews() {
   const {
     route,
     state: { actor, campus },
@@ -945,16 +964,10 @@ export function Reviews() {
     .sort((a, b) => feedback(a.id).length - feedback(b.id).length)
   return (
     <div className="wb-space">
-      <Hero
-        motif="award"
-        label="同学互评"
-        title="把“挺好的”说得更具体"
-        desc="从需求价值、方案新意、实现说明和表达清晰四方面，给另一个团队留下可行动的反馈。"
-      >
-        <To path="works">浏览作品</To>
-        <To path="works/new">发布我的作品</To>
-      </Hero>
-      <WorkTabs current="reviews" />
+      <div className="row apart wrap">
+        <h2>同学互评</h2>
+        <p className="hint">从需求价值、方案新意、实现说明和表达清晰四方面，给团队留下具体建议。</p>
+      </div>
       <Tabs
         label="互评记录"
         current={item ? 'reviews/' + item : 'reviews'}

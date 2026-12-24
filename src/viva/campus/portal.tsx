@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   ArrowRight,
   ArrowUpRight,
@@ -117,6 +117,10 @@ export function Bulletin() {
 }
 type Result = { title: string; path: string; type: string; icon: LucideIcon; body?: string }
 const corners: Result[] = [
+  { title: '答辩学院 · 课程书架', path: 'academy', type: '工具', icon: GraduationCap },
+  { title: '问辩之路 · 训练地图与闯关', path: 'academy/trail', type: '工具', icon: PanelsTopLeft },
+  { title: '资源库 · PPT 模板与清单', path: 'academy/library', type: '工具', icon: FolderOpen },
+  { title: '学习足迹 · 练习记录', path: 'academy/record', type: '工具', icon: Star },
   { title: '项目空间', path: 'projects', type: '工具', icon: FolderOpen },
   { title: '答辩练习室', path: 'practice', type: '工具', icon: Mic },
   { title: '练习记录', path: 'practice/history', type: '工具', icon: GraduationCap },
@@ -128,6 +132,9 @@ const corners: Result[] = [
   { title: '笔记模板库', path: 'notes/templates', type: '工具', icon: BookOpen },
   { title: '笔记关联视图', path: 'notes/links', type: '工具', icon: PanelsTopLeft },
   { title: '作品展厅', path: 'works', type: '工具', icon: PanelsTopLeft },
+  { title: '路演排练室 · 试讲与团队接力', path: 'rehearse', type: '工具', icon: Mic },
+  { title: '我当评委 · 反向答辩', path: 'rehearse/reverse', type: '工具', icon: MessagesSquare },
+  { title: '回放与推演 · 分支重答', path: 'replay', type: '工具', icon: PanelsTopLeft },
   { title: '互评中心', path: 'reviews', type: '工具', icon: Star },
   { title: '收到的评价', path: 'reviews/received', type: '工具', icon: Star },
   { title: '答辩互助', path: 'community/defense', type: '工具', icon: MessagesSquare },
@@ -146,6 +153,21 @@ export function SearchAll() {
   const { state } = useViva()
   const [q, find] = useState('')
   const [type, pick] = useState('全部')
+  const [study, open] = useState<Result[] | null>()
+  useEffect(() => {
+    let live = true
+    void import('../academy/catalog').then(
+      (m) => {
+        if (live) open(m.catalog)
+      },
+      () => {
+        if (live) open(null)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [])
   const list: Result[] = [...corners]
   for (const p of state.projects)
     list.push({
@@ -188,8 +210,21 @@ export function SearchAll() {
       icon: UsersRound,
       path: 'people/' + x.id,
     })
+  if (study) list.push(...study)
   const matches = list.filter((x) => tagMatch(q, x.title + ' ' + (x.body ?? '')))
-  const all = ['全部', '工具', '项目', '笔记', '作品', '帖子', '题库', '同好']
+  const all = [
+    '全部',
+    '工具',
+    '项目',
+    '课程',
+    '资源',
+    '闯关',
+    '笔记',
+    '作品',
+    '帖子',
+    '题库',
+    '同好',
+  ]
   const current = matches.filter((x) => type === '全部' || x.type === type)
   const start = !q.trim() && type === '全部'
   return (
@@ -197,7 +232,7 @@ export function SearchAll() {
       <div className="page-head">
         <div>
           <h1>全站搜索</h1>
-          <p>查找我的项目、笔记和站内公开内容。按 Ctrl / ⌘ + K 随时打开。</p>
+          <p>查找我的项目、笔记、学院课程和站内公开内容。按 Ctrl / ⌘ + K 随时打开。</p>
         </div>
       </div>
       <div className="wb-omni">
@@ -221,6 +256,8 @@ export function SearchAll() {
           </button>
         ))}
       </div>
+      {study === null && <p className="hint">学院目录暂时无法加载，仍可搜索其他内容。</p>}
+      {study === undefined && !start && <p className="hint">正在读取学院目录…</p>}
       {start && <h2>常用入口</h2>}
       <div className={start ? 'wb-grid wb-directory' : 'wb-two'}>
         {(start ? corners : current).map((x) => (
@@ -236,7 +273,9 @@ export function SearchAll() {
           </a>
         ))}
       </div>
-      {!current.length && <Empty title="没找到相关内容" desc="换个关键词，或者切换上方范围。" />}
+      {study !== undefined && !current.length && (
+        <Empty title="没找到相关内容" desc="换个关键词，或者切换上方范围。" />
+      )}
     </div>
   )
 }

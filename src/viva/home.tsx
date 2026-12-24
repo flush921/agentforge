@@ -1,6 +1,7 @@
 import { CaseArt } from './case-art'
 import { Gateways, Bulletin } from './campus/portal'
 import { Foyer } from './foyer'
+import { TheatreDoors } from './theatre-doors'
 import { useState } from 'react'
 import {
   Plus,
@@ -168,6 +169,7 @@ export function Home() {
   return (
     <div className="home frame">
       <Foyer />
+      <TheatreDoors />
       <Gateways />
       {recent.length > 0 && (
         <section>

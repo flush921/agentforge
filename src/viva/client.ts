@@ -83,6 +83,18 @@ export type Tab = import('@/defense/presence').ProjectArea
 export const pathFor = (id: string, tab: Tab = 'overview', item?: string) =>
   'p/' + id + '/' + tab + (item ? '/' + item : '')
 export type Route = { section: string; pid?: string; tab: Tab; item?: string; detail?: string }
+export function projectTarget(r: Route) {
+  return (
+    r.pid ??
+    (r.section === 'works' && r.item === 'publish'
+      ? r.detail
+      : r.section === 'rehearse' && r.item === 'reverse'
+        ? undefined
+        : ['stage', 'replay', 'rehearse'].includes(r.section)
+          ? r.item
+          : undefined)
+  )
+}
 export function routeOf(href: string): Route {
   const [section, pid, tab, item] = href.replace(/^#?\/?/, '').split('/')
   const def: Route = { section: 'home', tab: 'overview' }
@@ -91,6 +103,9 @@ export function routeOf(href: string): Route {
   if (
     [
       'projects',
+      'rehearse',
+      'replay',
+      'stage',
       'community',
       'post',
       'people',
@@ -99,6 +114,7 @@ export function routeOf(href: string): Route {
       'notes',
       'growth',
       'practice',
+      'academy',
       'inbox',
       'search',
     ].includes(section)

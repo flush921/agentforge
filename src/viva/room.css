@@ -1276,3 +1276,40 @@
     font-size: 12px;
   }
 }
+
+.capture-info {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.25;
+  font-variant-numeric: tabular-nums;
+}
+.capture-info progress {
+  height: 5px;
+  width: min(100%, 240px);
+  accent-color: var(--accent);
+}
+.voice-box:has(.recorded) .recorded {
+  display: grid;
+  gap: 8px;
+}
+.voice-box .recorded .row {
+  flex-wrap: wrap;
+}
+.voice-box .recorded .row audio {
+  min-width: 120px;
+  max-width: 100%;
+}
+.voice-box .recorded small {
+  color: var(--muted);
+  line-height: 1.55;
+}
+.voice-box .recorded .rp-speech {
+  font-size: 14px;
+  justify-self: start;
+}
+@media (max-width: 560px) {
+  .voice-box > .row {
+    gap: 10px 14px;
+  }
+}

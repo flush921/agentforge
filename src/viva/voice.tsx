@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
 import { Mic, Square, Trash2, AudioLines, Headphones, Download } from 'lucide-react'
 import { IconButton, Modal, useViva } from './shared'
 
+import { Speech } from './speech'
+import { stopNarration } from './narration'
 interface Recognition {
   lang: string
   continuous: boolean
@@ -26,18 +28,40 @@ function speechEngine() {
   }
   return w.SpeechRecognition ?? w.webkitSpeechRecognition
 }
+const noSubscription = () => () => {}
+const supportsDictation = () => !!speechEngine()
+function CaptureTimer({ short }: { short: boolean }) {
+  const [elapsed, set] = useState(0)
+  useEffect(() => {
+    const at = performance.now()
+    const timer = window.setInterval(() => set(Math.floor((performance.now() - at) / 1000)), 300)
+    return () => clearInterval(timer)
+  }, [])
+  const limit = short ? 119 : 300
+  return (
+    <span className="capture-info">
+      本机录音 {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, '0')} ·{' '}
+      {short ? '转写片段' : '练习'}
+      <progress aria-label="已录音时长" max={limit} value={elapsed} />
+    </span>
+  )
+}
 export function VoiceInput({
   append,
   start,
   blocked,
+  deadlineReached = false,
   onBusy,
 }: {
   append: (v: string) => void
   start: () => void
   blocked: boolean
+  deadlineReached?: boolean
   onBusy: (v: boolean) => void
 }) {
-  const { notify } = useViva()
+  const { notify, state } = useViva()
+  const browserDictation = useSyncExternalStore(noSubscription, supportsDictation, () => false)
+  const [short, shortMode] = useState(false)
   const [consent, ask] = useState(false)
   const [active, mode] = useState<'dictate' | 'record' | 'prepare' | null>(null)
   const [url, play] = useState('')
@@ -78,6 +102,7 @@ export function VoiceInput({
   )
   function dictate() {
     ask(false)
+    stopNarration()
     const Engine = speechEngine()
     if (!Engine) return notify('当前浏览器不支持语音转写，可以录音回听或直接打字。', true)
     try {
@@ -119,7 +144,9 @@ export function VoiceInput({
       finish()
     }
   }
-  async function record() {
+  async function record(forAsr = false) {
+    stopNarration()
+    shortMode(forAsr)
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder)
       return notify('当前浏览器无法录音。请使用支持麦克风的浏览器和安全连接。', true)
     try {
@@ -152,9 +179,12 @@ export function VoiceInput({
         mic.start(1000)
         mode('record')
         start()
-        cancelTimer.current = window.setTimeout(() => {
-          if (mic.state !== 'inactive') mic.stop()
-        }, 300000)
+        cancelTimer.current = window.setTimeout(
+          () => {
+            if (mic.state !== 'inactive') mic.stop()
+          },
+          forAsr ? 119000 : 300000,
+        )
       } catch (e) {
         stream.getTracks().forEach((t) => t.stop())
         throw e
@@ -177,43 +207,60 @@ export function VoiceInput({
       finish()
     }
   }
+  // End capture on the bell. A recording made in time can still be reviewed
+  // and transcribed before the speaker submits this final segment.
+  const endCapture = useEffectEvent(() => {
+    ask(false)
+    if (active) stop()
+  })
+  useEffect(() => {
+    if (!deadlineReached || (!active && !consent)) return
+    const timer = window.setTimeout(() => endCapture(), 0)
+    return () => window.clearTimeout(timer)
+  }, [deadlineReached, active, consent])
   return (
     <div className="voice-box">
       {active ? (
         <div className="recording row">
           <span className="live-dot" />
           <span className="flex1">
-            {active === 'dictate'
-              ? '正在转写…'
-              : active === 'record'
-                ? '正在本机录音 · 最长 5 分钟'
-                : '等待麦克风授权…'}
+            {active === 'dictate' ? (
+              '正在转写…'
+            ) : active === 'record' ? (
+              <CaptureTimer short={short} />
+            ) : (
+              '等待麦克风授权…'
+            )}
           </span>
           <button className="btn small" type="button" onClick={stop}>
             <Square size={12} fill="currentColor" />
             停止
           </button>
         </div>
-      ) : (
+      ) : deadlineReached ? null : (
         <div className="row wrap">
-          <button
-            type="button"
-            className="link"
-            disabled={blocked}
-            onClick={() =>
-              speechEngine()
-                ? ask(true)
-                : notify('当前浏览器不支持语音转写。可以录音回听或直接打字。', true)
-            }
-          >
-            <Mic size={16} />
-            语音转写
-          </button>
+          {browserDictation && (
+            <button type="button" className="link" disabled={blocked} onClick={() => ask(true)}>
+              <Mic size={16} /> 浏览器听写
+            </button>
+          )}
+          {!browserDictation && state.speech && !url && (
+            <button
+              type="button"
+              className="link"
+              disabled={blocked}
+              onClick={() => record(true)}
+              title="先录 2 分钟以内的音频，停止后可确认转写"
+            >
+              <AudioLines size={16} />
+              录音转写 · DeepSeek
+            </button>
+          )}
           <button
             type="button"
             className="link muted"
             disabled={blocked || !!url}
-            onClick={record}
+            onClick={() => record()}
             title="录音仅供本机回听"
           >
             <AudioLines size={16} />
@@ -226,13 +273,17 @@ export function VoiceInput({
         <div className="recorded">
           <div className="row">
             <Headphones size={16} />
-            <audio src={url} controls />
+            <audio src={url} controls onPlay={stopNarration} />
             <a className="icon-btn" aria-label="保存录音" download="问辩练习录音" href={url}>
               <Download size={16} />
             </a>
             <IconButton label="清除录音" icon={Trash2} onClick={() => play('')} />
           </div>
-          <small>仅供本机回听，提交或切题前请先下载需要的录音。</small>
+          {!blocked && <Speech key={url} url={url} append={append} lock={onBusy} />}
+          <small>
+            录音保留在本机，提交或切题前请先下载。
+            {state.speech ? '单次转写最多 120 秒，点击确认后才上传。' : ''}
+          </small>
         </div>
       )}
       {consent && (

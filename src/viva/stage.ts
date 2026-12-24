@@ -4,9 +4,12 @@ import { workshop, professor, graphic, releaseGraphics } from './atelier'
 import { auditorium, archiveScene, atlasScene } from './studio-scenes'
 import { type Space, type Angle } from './stage-view'
 
+import { podium } from './rehearsal/podium'
 export interface Stage {
+  project: (text: string) => void
   focus: (r: Role) => void
   speak: (speaking: boolean) => void
+  raise: (raised: boolean) => void
   angle: (angle: Angle) => void
   turn: (direction: number) => void
   display: (mode: Space) => void
@@ -43,6 +46,8 @@ export function mount(
     gallery ? 130 : 70,
   )
   const s = workshop()
+  let platform: ReturnType<typeof podium> | undefined
+  let script = ''
   const key = new T.DirectionalLight('#fff0d4', 2.32)
   key.castShadow = true
   key.position.set(-4.7, 9, 6.25)
@@ -63,13 +68,16 @@ export function mount(
   rim.position.set(3.4, 4.6, -6)
   const soft = new T.DirectionalLight('#d6efff', 1.06)
   soft.position.set(4, 1, 3)
-  scene.add(key, rim, soft, new T.HemisphereLight('#fffcf2', '#e4d5bb', 1.49))
+  const ambient = new T.HemisphereLight('#fffcf2', '#e4d5bb', 1.49)
+  scene.add(key, rim, soft, ambient)
   const panel: ReturnType<typeof professor>[] = []
   // Keep the renderer and the active image across changes of exhibit. Each model
   // is assembled at most once per visit, sharing the light rig and the canvas.
   type Display = { root: T.Scene; update?: (time: number) => void }
-  const hall = gallery ? new T.Scene() : scene
-  if (gallery) scene.add(hall)
+  // The judges and the podium are siblings. Hiding the judges must leave
+  // the shared lights, the reverse view and the scene itself visible.
+  const hall = new T.Scene()
+  scene.add(hall)
   const exhibits: Partial<Record<Space, Display>> = { hall: { root: hall } }
   function exhibit(mode: Space): Display {
     const ready = exhibits[mode]
@@ -153,7 +161,7 @@ export function mount(
     bar.material.emissive.set('#72ffd2')
   }
   const reduce = matchMedia('(prefers-reduced-motion: reduce)')
-  const current = { role, angle: 'panel' as Angle, speaking: false }
+  const current = { role, angle: 'panel' as Angle, speaking: false, raised: false }
   const raycaster = new T.Raycaster()
   const aim = new T.Vector2()
   // Seat volumes also cover the space between the eyes, microphones and nameplates.
@@ -169,7 +177,7 @@ export function mount(
     const rect = canvas.getBoundingClientRect()
     aim.x = ((e.clientX - rect.left) / rect.width) * 2 - 1
     aim.y = 1 - ((e.clientY - rect.top) / rect.height) * 2
-    if (!panel.length || slide || (gallery && gallery !== 'hall')) return
+    if (!panel.length || !hall.visible || slide || (gallery && gallery !== 'hall')) return
     raycaster.setFromCamera(aim, camera)
     let distance = Infinity,
       selected: Role | undefined
@@ -363,6 +371,13 @@ export function mount(
         }
       }
     } else {
+      const audience = current.angle === 'audience'
+      if (audience && !platform) {
+        platform = podium(scene, s)
+        platform.project(script)
+      }
+      if (platform) platform.root.visible = audience
+      hall.visible = !audience
       const stageFocus =
         !reduce.matches && current.angle === 'panel' && current.speaking && !pointer ? 1 - entry : 0
       dolly = T.MathUtils.lerp(dolly, stageFocus, 1 - Math.exp(-dt * 3.45))
@@ -384,6 +399,12 @@ export function mount(
         1.628 + 0.082 * dolly + 0.303 * close - 0.116 * loft,
         0,
       )
+    }
+    if (platform?.root.visible) {
+      const z = Math.max(1.831, 3.89 / camera.aspect) / tan
+      camera.position.set(0.4 + yaw * 3, 2.01 + pitch * 1.8, z + entry * 2)
+      camera.lookAt(0, 1.557, -0.7)
+      platform.animate(time, posed)
     }
     lamp.position.set(targetX, 2.896, -0.84)
     lamp.intensity = 1.927 + posed * 1.18
@@ -416,7 +437,20 @@ export function mount(
         ? 0.003 +
           speaking * (0.009 + 0.033 * Math.abs(Math.sin(time * 11.411) * Math.sin(time * 3.173)))
         : 0.002
-      p.elbows[0]!.rotation.x = -speaking * (0.086 + 0.251 * nod)
+      // Move the arm from the shoulder, then turn the palm toward the speaker.
+      // Each seat settles independently when a different judge takes the floor.
+      const wantsFloor = active && current.raised && !gallery
+      const lift = (p.lift = T.MathUtils.lerp(p.lift, wantsFloor ? 1 : 0, damp))
+      const swing = (1.69 + 0.034 * Math.sin(time * 3.1)) * lift
+      p.shoulders[0]!.rotation.z = -swing
+      const gesture = !gallery && current.angle === 'panel' ? 0.62 : 0
+      p.elbows[0]!.rotation.set(
+        T.MathUtils.lerp(-speaking * (0.086 + 0.251 * nod + gesture), -1.48, lift),
+        T.MathUtils.lerp(-speaking * 0.129, -0.89, lift),
+        swing,
+        'ZXY',
+      )
+      p.hands[0]!.rotation.y = T.MathUtils.lerp(0.34, -0.79, lift)
       p.elbows[1]!.rotation.x = -speaking * 0.069 * (1 - nod)
       p.led.material = active ? lit : off
     }
@@ -462,6 +496,24 @@ export function mount(
     renderer.setSize(w, h, false)
     start()
   }
+  function relight() {
+    const night = document.documentElement.dataset.theme === 'night'
+    ambient.color.set(night ? '#c1daf0' : '#fffcf2')
+    ambient.groundColor.set(night ? '#9ca8ca' : '#e4d5bb')
+    ambient.intensity = night ? 1.05 : 1.49
+    key.color.set(night ? '#ffddac' : '#fff0d4')
+    key.intensity = night ? (gallery ? 1.57 : 2.05) : 2.32
+    rim.color.set(night ? '#7ac9ff' : '#ffdbac')
+    rim.intensity = night ? 2.92 : 2.01
+    soft.color.set(night ? '#8fc8ff' : '#d6efff')
+    fill.color.set(night ? '#7598ff' : '#83ffe3')
+    if (scene.background instanceof T.Color) scene.background.set(night ? '#0e2030' : '#103d3a')
+    renderer.shadowMap.needsUpdate = true
+    start()
+  }
+  const cycle = new MutationObserver(relight)
+  cycle.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+  relight()
   const resize = new ResizeObserver(layout)
   resize.observe(canvas)
   const visibility = new IntersectionObserver((rows) => {
@@ -484,6 +536,11 @@ export function mount(
   layout()
   return {
     display,
+    project(text) {
+      script = text
+      platform?.project(script)
+      dirty = true
+    },
     focus(r) {
       current.role = r
       dirty = true
@@ -492,7 +549,12 @@ export function mount(
       current.speaking = v
       dirty = true
     },
+    raise(v) {
+      current.raised = v
+      dirty = true
+    },
     angle(a) {
+      if (current.angle !== a) renderer.shadowMap.needsUpdate = true
       current.angle = a
       desired = 0
       rise = 0
@@ -507,6 +569,7 @@ export function mount(
       canvas.removeAttribute('data-crossing')
       alive = false
       cancelAnimationFrame(frame)
+      cycle.disconnect()
       resize.disconnect()
       visibility.disconnect()
       canvas.removeEventListener('pointerdown', press)

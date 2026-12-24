@@ -2,7 +2,15 @@ import { useId } from 'react'
 import type { Role } from '@/defense/core'
 
 // Independent vector portraits for the small seat selectors and the no-WebGL view.
-export function Portrait({ role, body = false }: { role: Role; body?: boolean }) {
+export function Portrait({
+  role,
+  body = false,
+  shield = false,
+}: {
+  role: Role
+  body?: boolean
+  shield?: boolean
+}) {
   const id = useId().replace(/:/g, '')
   const lead = role === 'data',
     tech = role === 'tech'
@@ -56,8 +64,10 @@ export function Portrait({ role, body = false }: { role: Role; body?: boolean })
         />
         {[-1, 1].map((d) => (
           <g key={d} transform={'translate(50 0) scale(' + d + ' 1)'}>
-            <ellipse cx="13" cy="46" rx="2.75" ry="3.75" fill="#2d2326" />
-            <circle cx="12.5" cy="45" r=".9" fill="#fff" />
+            <g className={d < 0 ? 'host-gaze gaze-left' : 'host-gaze'}>
+              <ellipse cx="13" cy="46" rx="2.75" ry="3.75" fill="#2d2326" />
+              <circle cx="12.5" cy="45" r=".9" fill="#fff" />
+            </g>
             <ellipse cx="20" cy="54" rx="5" ry="2.8" fill="#d36954" opacity=".36" />
             <path
               d="M7 37Q13 34 19 37"
@@ -97,6 +107,33 @@ export function Portrait({ role, body = false }: { role: Role; body?: boolean })
           strokeWidth="2"
           strokeLinecap="round"
         />
+        {shield &&
+          [-1, 1].map((d) => (
+            <g key={'hand' + d} transform={'translate(50 0) scale(' + d + ' 1)'}>
+              <g className="host-hand">
+                <path
+                  d="M39 120 Q56 91 33 52 L18 59 Q21 75 14 94 L13 120Z"
+                  fill={suit}
+                  stroke={hair}
+                  strokeOpacity=".26"
+                />
+                <path d="M17 62 L32 55L35 61L19 68Z" fill="#fffbe7" />
+                <path
+                  d="M30 58 Q35 50 28 41 L17 31 Q13 28 11 32 L6 31Q1 32 4 37 Q-1 36 2 42Q0 45 4 48L12 54 Q5 51 6 56 Q6 59 18 62 Q24 64 30 58"
+                  fill={'url(#' + id + 'skin)'}
+                  stroke="#c68563"
+                  strokeWidth=".96"
+                />
+                <path
+                  d="M11 32L19 38M4 37L16 44M2 42L13 49"
+                  fill="none"
+                  stroke="#b97250"
+                  strokeWidth=".94"
+                  strokeLinecap="round"
+                />
+              </g>
+            </g>
+          ))}
       </g>
     </svg>
   )

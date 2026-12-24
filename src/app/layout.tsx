@@ -14,15 +14,25 @@ import '@/viva/campus/campus.css'
 import '@/viva/campus/spaces.css'
 import '@/viva/campus/notebook.css'
 import '@/viva/campus/compact.css'
+import '@/viva/night.css'
+import '@/viva/model-session.css'
 
 export const metadata: Metadata = {
-  title: '问辩 · AI 项目预答辩',
+  title: '问辩 · AI 项目答辩与实训',
   description:
-    '导入项目材料，在三位模拟评委的追问中核查数据、练习答辩、协作改进。记录笔记，分享作品，和同学互评。',
+    '导入项目材料，练路演、当评委、回看分歧。通过三位模拟评委的追问协作改进，在问辩学院学习，与同学分享作品。',
 }
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="zh-CN" suppressHydrationWarning>
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{if(localStorage.getItem('wb:theme')==='night') document.documentElement.dataset.theme='night'}catch{}",
+          }}
+        />
+      </head>
       <body>{children}</body>
     </html>
   )

@@ -25,6 +25,7 @@
 html {
   background: var(--bg);
   scroll-padding-top: 100px;
+  scrollbar-gutter: stable;
 }
 body {
   margin: 0;

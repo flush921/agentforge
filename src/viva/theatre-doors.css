@@ -1,0 +1,190 @@
+.home .theatre-doors {
+  display: grid;
+  grid-template-columns: 0.49fr repeat(4, 1fr);
+  gap: 0;
+  position: relative;
+  isolation: isolate;
+  margin-block: -9px -12px;
+  overflow: hidden;
+  border-radius: 21px;
+  background:
+    radial-gradient(ellipse at 0% -20%, #408c7b, transparent 44%),
+    linear-gradient(115deg, #125550, #0d3b40 47%, #144a4c 71%, #2f625c);
+  box-shadow:
+    0 12px 27px -16px #042f34a1,
+    inset 0 1px 1px #fbfff5bb,
+    inset 0 -3px 6px #01163038;
+}
+.theatre-doors:before,
+.theatre-doors:after {
+  content: '';
+  width: 560px;
+  height: 160px;
+  position: absolute;
+  border: 1px solid #c9ebca2e;
+  border-radius: 50%;
+  z-index: -1;
+  right: 3%;
+  top: 15%;
+  transform: rotate(-15deg);
+  box-shadow:
+    0 13px #ffffff06,
+    0 -20px #ffffff05;
+}
+.theatre-doors:after {
+  right: auto;
+  left: -20%;
+  top: -105%;
+}
+.door-brand,
+.theatre-doors a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.door-brand {
+  flex-direction: column;
+  gap: 5px;
+  padding-inline: 10px;
+  color: #ffda9d;
+}
+.door-brand h2 {
+  font-size: 15px;
+  color: inherit;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.theatre-doors a {
+  padding: 19px 8px;
+  gap: clamp(7px, 1vw, 15px);
+  transition: background 0.29s;
+}
+.theatre-doors a:before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 17%;
+  bottom: 17%;
+  border-left: 1px dashed #ffe8b953;
+}
+.theatre-doors a:hover,
+.theatre-doors a:focus-visible {
+  background: linear-gradient(114deg, #ffffff1f, #d1fae410);
+}
+.theatre-doors a:focus-visible {
+  outline: 2px solid #ffeda4;
+  outline-offset: -5px;
+  border-radius: 14px;
+}
+.theatre-doors h3 {
+  color: #fffbed;
+  font-size: 17px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.theatre-doors h3 svg {
+  opacity: 0.67;
+  transition: transform 0.28s;
+}
+.theatre-doors small {
+  display: block;
+  color: #cce5dd;
+  font-size: 12px;
+  margin-top: 3px;
+}
+.door-emblem {
+  width: clamp(48px, 4.9vw, 66px);
+  flex-shrink: 0;
+  overflow: visible;
+}
+.door-object {
+  transform-origin: center bottom;
+  transition: transform 0.4s cubic-bezier(0.18, 0.88, 0.3, 1.37);
+}
+.theatre-doors a:is(:hover, :focus-visible) .door-object {
+  transform: translateY(-6px) rotate(-8deg);
+}
+.theatre-doors a:is(:hover, :focus-visible) h3 svg {
+  transform: translate(2px, -2px);
+  opacity: 1;
+}
+.theatre-doors a:last-child {
+  background: linear-gradient(116deg, #ceb46c12, #ffc9791c);
+}
+.theatre-doors a:last-child:hover {
+  background-color: #fff0bd1f;
+}
+html[data-theme='night'] .theatre-doors {
+  background:
+    radial-gradient(ellipse at 0% 50%, #4d705e8a, transparent 53%),
+    linear-gradient(110deg, #16383c, #142c41 64%, #234147);
+  box-shadow: var(--glass-rim), var(--shadow);
+}
+@media (max-width: 1080px) {
+  .home .theatre-doors {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .door-brand {
+    display: none;
+  }
+  .theatre-doors a:first-of-type:before {
+    display: none;
+  }
+}
+@media (max-width: 885px) {
+  .home .theatre-doors {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .theatre-doors a:nth-of-type(3):before {
+    display: none;
+  }
+  .theatre-doors a {
+    padding: 13px max(10px, 4vw);
+    justify-content: flex-start;
+  }
+  .theatre-doors a:nth-of-type(n + 3) {
+    border-top: 1px solid #ffffff19;
+  }
+}
+@media (max-width: 580px) {
+  .home .theatre-doors {
+    border-radius: 19px;
+    margin-block: -12px;
+  }
+  .theatre-doors h3 {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .theatre-doors h3 svg {
+    width: 12px;
+  }
+  .theatre-doors a {
+    padding: 13px 9px;
+    gap: 7px;
+  }
+  .theatre-doors small {
+    font-size: 11px;
+    line-height: 1.42;
+  }
+  .door-emblem {
+    width: 37px;
+  }
+}
+@media (max-width: 385px) {
+  .theatre-doors h3 svg {
+    display: none;
+  }
+  .theatre-doors a {
+    gap: 5px;
+  }
+  .door-emblem {
+    width: 33px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .theatre-doors a:is(:hover, :focus-visible) .door-object {
+    transform: none;
+  }
+}

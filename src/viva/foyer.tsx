@@ -1,3 +1,4 @@
+import { ModelSwitch, usePanelEntry } from './model-session'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -172,6 +173,7 @@ function useShowcase(ready: boolean) {
 export function Foyer() {
   const { state, run, busy, show } = useViva()
   const { create } = useActions()
+  const enterAI = usePanelEntry()
   const scene = useRef<Stage | null>(null)
   const [quality, qualityTo] = useState<keyof typeof qualityLabel>('loading')
   const [selected, setProject] = useState('forge')
@@ -194,6 +196,10 @@ export function Foyer() {
       if (next?.project) {
         show(null)
         const p = next.project
+        if (tab === 'room' && p.documents.length && next.aiActive) {
+          await enterAI(r)
+          return
+        }
         const to = r ? p.issues.find((q) => q.role === r) : undefined
         const destination = p.documents.length ? tab : 'files'
         go(pathFor(p.id, destination, destination === 'overview' ? 'walk' : to?.id))
@@ -237,7 +243,7 @@ export function Foyer() {
               ) : (
                 <Play size={15} fill="currentColor" />
               )}
-              {entering ? '正在入场' : '开始评审'}
+              {entering ? (state.aiActive ? '评委正在出题' : '正在入场') : '开始评审'}
               <ArrowRight size={19} />
             </button>
             <button className="btn import-project" onClick={create}>
@@ -275,7 +281,11 @@ export function Foyer() {
               </select>
             </label>
             <span className="context-line" />
-            <span className="fee-mode">{state.live ? '可选 AI 深度评审' : '本地评审'}</span>
+            {state.live && state.gated ? (
+              <ModelSwitch variant="home" />
+            ) : (
+              <span className="fee-mode">{state.live ? '可选 AI 深度评审' : '本地评审'}</span>
+            )}
           </div>
         </div>
         <div

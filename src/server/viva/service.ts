@@ -50,7 +50,10 @@ import type { LlmClient } from '../llm/types'
 
 export interface Runtime {
   live: boolean
+  aiActive?: boolean
+  strictModel?: boolean
   gated: boolean
+  speech?: boolean
   signal: AbortSignal
   emit?: (event: StageEvent) => void
   client?: LlmClient
@@ -80,10 +83,11 @@ async function run(p: Project, focus: string, runtime: Runtime) {
   if (!p.documents.length) throw new VivaError('请先添加可阅读的材料。')
   const { issues: primary, trace } = await review(p, focus, {
     client: runtime.client,
+    strictModel: runtime.strictModel,
     signal: runtime.signal,
     emit: runtime.emit ?? (() => {}),
   })
-  const issues = buildPanel(p, primary)
+  const issues = runtime.strictModel && runtime.client ? primary : buildPanel(p, primary)
   const extra = issues.length - primary.length
   if (extra > 0)
     trace.push({
@@ -110,7 +114,11 @@ async function run(p: Project, focus: string, runtime: Runtime) {
     const old = prior.find((x) => signature(x) === hash)
     return [old ? { ...q, id: old.id } : q]
   })
-  p.issues = [...keep, ...added].slice(0, 60)
+  if (runtime.strictModel && runtime.client && keep.length + added.length > 60)
+    throw new VivaError('本项目已达题量上限，请在新副本中继续。')
+  p.issues = (
+    runtime.strictModel && runtime.client ? [...added, ...keep] : [...keep, ...added]
+  ).slice(0, 60)
   p.trace = trace
   syncLocalSeats(p)
   p.lastRun = Date.now()
@@ -269,6 +277,7 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
       const question = scrub(cmd.question)
       const { refs, preparation } = await prepare(p, cmd.role, question, anchor, {
         client: cmd.live ? runtime.client : undefined,
+        strictModel: runtime.strictModel,
         signal: runtime.signal,
         emit: runtime.emit ?? (() => {}),
       })
@@ -287,6 +296,7 @@ async function mutate(db: DB, a: Actor, p: Project, cmd: Mutation, runtime: Runt
         throw new VivaError('引用的材料位置已失效。')
       const f = await judgeAnswer(p, issue, cmd.body, unique(cmd.refs), cmd.amend, {
         client: runtime.client,
+        strictModel: runtime.strictModel,
         signal: runtime.signal,
         emit: runtime.emit ?? (() => {}),
       })
@@ -426,6 +436,7 @@ export async function execute(
   rt: Runtime,
 ): Promise<{ token: string; state: Snapshot }> {
   const now = Date.now()
+  const sessionBefore = token
   let actor = identify(db, token, now)
   if (!actor) {
     if (cmd.op !== 'open') throw new VivaError('会话到期，请刷新页面。', 401)
@@ -537,7 +548,9 @@ export async function execute(
       notice,
       savedId,
       live: rt.live,
+      aiActive: !!rt.aiActive && token === sessionBefore,
       gated: rt.gated,
+      speech: !!rt.speech,
     },
   }
 }

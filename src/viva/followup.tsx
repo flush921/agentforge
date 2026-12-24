@@ -12,18 +12,10 @@ import { judges, keyOf, locate, passages, refOf, type Role, type Preparation } f
 import { suggestions, excerpt, indexOfEvidence } from '@/defense/retrieve'
 import { useReader } from './evidence'
 import { pathFor } from './client'
+import { AccessForm } from './model-session'
 import { Field, Modal, go, useViva, useProject } from './shared'
 
-export function ModelNote({
-  access,
-  set,
-  children,
-}: {
-  access: string
-  set: (v: string) => void
-  children?: ReactNode
-}) {
-  const { state } = useViva()
+export function ModelNote({ children }: { children?: ReactNode }) {
   return (
     <div className="stack tight">
       <div className="callout amber row start">
@@ -33,19 +25,6 @@ export function ModelNote({
           {children}
         </p>
       </div>
-      {state.gated && (
-        <Field label="模型访问码">
-          <input
-            type="password"
-            required
-            value={access}
-            autoComplete="off"
-            maxLength={128}
-            placeholder="由站点维护者提供"
-            onChange={(e) => set(e.target.value)}
-          />
-        </Field>
-      )}
     </div>
   )
 }
@@ -59,10 +38,9 @@ export function Challenge({ initial = 'data', draft = '' }: { initial?: Role; dr
   const [key, select] = useState('')
   const [question, ask] = useState(draft.slice(0, 400))
   const [consent, allow] = useState(false)
-  const [access, set] = useState('')
   const chosen = key ? refs.find((x) => keyOf(x) === key) : undefined
   const found = useMemo(() => suggestions(search, question, chosen), [search, question, chosen])
-  const live = consent && state.live && !!found.length
+  const live = (state.gated ? !!state.aiActive : consent) && state.live && !!found.length
   const sample =
     p.sample === 'forge' && refs.some((x) => x.doc === 'experiments')
       ? '哪些题能同时接受 L3 和 L4？'
@@ -84,7 +62,6 @@ export function Challenge({ initial = 'data', draft = '' }: { initial?: Role; dr
             role,
             ref: chosen ? refOf(chosen) : undefined,
             live,
-            access: live ? access : undefined,
           })
           if (result?.project) {
             show(null)
@@ -167,17 +144,27 @@ export function Challenge({ initial = 'data', draft = '' }: { initial?: Role; dr
             </p>
           )}
         </section>
-        {state.live && !!found.length && (
+        {state.live &&
+          state.gated &&
+          !!found.length &&
+          (state.aiActive ? (
+            <span className="wb-ai-confirm">在线评审 · 根据原文整理提纲</span>
+          ) : (
+            <AccessForm />
+          ))}
+        {state.live && !state.gated && !!found.length && (
           <label className="row">
             <input type="checkbox" checked={consent} onChange={(e) => allow(e.target.checked)} />用
             AI 从候选原文整理提纲
           </label>
         )}
-        {live && <ModelNote access={access} set={set} />}
+        {live && !state.aiActive && <ModelNote />}
         <button className="btn primary" disabled={busy || !question.trim()}>
           {busy ? <LoaderCircle className="spin" size={17} /> : <Check size={18} />}
           {live
-            ? '同意并整理提纲'
+            ? state.aiActive
+              ? '用在线模型整理提纲'
+              : '同意并整理提纲'
             : inRoom
               ? '加入清单并开始回答'
               : found.length

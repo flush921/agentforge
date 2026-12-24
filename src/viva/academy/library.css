@@ -1,0 +1,461 @@
+.ac-library {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.ac-shelves,
+.ac-file,
+.ac-resource {
+  background: color-mix(in srgb, var(--paper) 84%, transparent);
+  border-radius: 19px;
+  border: 1px solid var(--line);
+  box-shadow: 0 6px 22px #254f400b;
+}
+.ac-shelves {
+  position: sticky;
+  top: 90px;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+}
+.ac-shelves > div,
+.ac-shelves a,
+.ac-files footer,
+.ac-library h2,
+.ac-paper > div,
+.ac-filmstrip button,
+.ac-pipeline,
+.ac-check label,
+.ac-essay article > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ac-shelves > div {
+  padding: 10px 10px 17px;
+}
+.ac-shelves a {
+  padding: 11px;
+  font-size: 14px;
+  border-radius: 12px;
+  white-space: nowrap;
+}
+.ac-shelves a:hover,
+.ac-shelves a[aria-current='page'] {
+  background: var(--pale);
+  color: var(--accent);
+  font-weight: 640;
+}
+.ac-shelves small {
+  margin-left: auto;
+  color: var(--muted);
+}
+.ac-library h2 {
+  font-size: 21px;
+}
+.ac-library h2 small {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 420;
+}
+.ac-files {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 18px;
+}
+.ac-file {
+  padding: 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  justify-content: space-between;
+}
+.ac-file h3,
+.ac-file p,
+.ac-file footer {
+  padding-inline: 6px;
+}
+.ac-file h3 {
+  margin: 14px 0 6px;
+  font-size: 17px;
+}
+.ac-file p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.ac-file footer {
+  padding-block: 10px 4px;
+  border-top: 1px solid var(--line);
+  justify-content: space-between;
+}
+.ac-file footer .link {
+  font-size: 13px;
+}
+.ac-paper {
+  position: relative;
+  display: grid;
+  padding: 18px;
+  aspect-ratio: 1.76;
+  isolation: isolate;
+  background: radial-gradient(circle at 18% 20%, #ffffffe6, transparent 70%), var(--tint);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.ac-paper > div:first-child {
+  color: var(--cover);
+  font-weight: 650;
+  font-size: 13px;
+  align-self: start;
+}
+.ac-paper .ac-preview {
+  position: absolute;
+  left: 21%;
+  bottom: -18%;
+  width: 74%;
+  height: 86%;
+  background: #fffefa;
+  box-shadow:
+    -3px -2px 8px #1f382f1a,
+    0 -6px 0 -1px #eadfc5,
+    0 -12px 0 -3px #fff9;
+  transform: rotate(-9deg) translateY(16%);
+  border-radius: 6px;
+  transition: transform 0.36s;
+  z-index: -1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: start;
+  padding: 9%;
+  gap: 11%;
+}
+.ac-file:hover .ac-preview {
+  transform: rotate(-4deg) translateY(6%);
+}
+.ac-preview i {
+  width: 98%;
+  height: 7%;
+  display: block;
+  background: var(--tint);
+  border-radius: 12px;
+}
+.ac-preview i:first-child {
+  background: var(--bind);
+  width: 54%;
+  height: 11%;
+}
+.ac-preview i:last-child {
+  width: 80%;
+}
+.ac-paper .ac-kind-0 {
+  left: 16%;
+  bottom: -10%;
+  width: 80%;
+  padding: 7%;
+  gap: 8%;
+  container-type: inline-size;
+}
+.ac-kind-0 strong {
+  margin-top: -11%;
+  color: #fffaf2;
+  font-size: 9.4cqi;
+  letter-spacing: 0.03em;
+}
+.ac-preview.ac-kind-0 i {
+  width: 44%;
+  height: 4%;
+  opacity: 0.64;
+}
+.ac-preview.ac-kind-0 i:nth-of-type(2) {
+  width: 25%;
+}
+.ac-motif {
+  position: absolute;
+  width: 31%;
+  right: 4.4%;
+  top: 20%;
+  pointer-events: none;
+}
+.ac-kind-0 .ac-motif {
+  top: 14%;
+  right: 7%;
+  width: 35%;
+}
+.ac-preview.ac-kind-5 {
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+}
+.ac-preview.ac-kind-5 i {
+  height: 40%;
+  width: 24%;
+  border-radius: 6px;
+}
+.ac-preview.ac-kind-5 b {
+  width: 11%;
+  height: 3px;
+  background: var(--bind);
+}
+.ac-resource {
+  display: grid;
+  gap: 24px;
+  padding: clamp(18px, 3.2vw, 42px);
+  animation: ac-in 0.3s;
+}
+.ac-resource header {
+  display: grid;
+  gap: 6px;
+}
+.ac-resource header h2 {
+  font-size: clamp(23px, 3vw, 33px);
+}
+.ac-resource header small {
+  font-weight: 630;
+  color: var(--accent);
+}
+.ac-resource header p {
+  max-width: 46em;
+}
+.ac-template {
+  display: grid;
+  grid-template-columns: 189px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+.ac-filmstrip {
+  display: grid;
+  gap: 8px;
+}
+.ac-filmstrip button {
+  border: 1px solid var(--line);
+  padding: 13px;
+  background: var(--soft);
+  color: var(--body);
+  border-radius: 10px;
+  text-align: left;
+  font-size: 14px;
+}
+.ac-filmstrip span {
+  color: var(--muted);
+  font-size: 12px;
+}
+.ac-filmstrip button[aria-pressed='true'],
+.ac-pipeline button[aria-pressed='true'] {
+  background: var(--pale);
+  color: var(--dark);
+  border-color: var(--accent);
+}
+.ac-template-slide {
+  background: linear-gradient(135deg, #fffcf2, #f9f5e8);
+  border-radius: 11px;
+  border: 1px solid #e5dfce;
+  box-shadow: var(--ac-shadow);
+  aspect-ratio: 16/9;
+  padding: 6%;
+  position: relative;
+  isolation: isolate;
+  animation: ac-in 0.32s;
+  container-type: inline-size;
+}
+.ac-template-slide h3 {
+  margin: 10% 0 3%;
+  font-size: clamp(19px, 5.2cqi, 42px);
+  width: 72%;
+  color: var(--cover);
+}
+.ac-template-slide p {
+  width: 65%;
+  color: var(--cover);
+  font-size: clamp(12px, 2.46cqi, 24px);
+}
+.ac-template-slide span {
+  color: var(--cover);
+  font-weight: 680;
+  font-size: clamp(10px, 2cqi, 20px);
+}
+.ac-template-slide small {
+  border-top: 1px solid #cdbf9e;
+  position: absolute;
+  bottom: 5%;
+  right: 7%;
+  width: 86%;
+  text-align: right;
+  padding-top: 1%;
+  color: var(--cover);
+}
+
+.ac-pipeline {
+  gap: 17px;
+}
+.ac-pipeline button {
+  position: relative;
+  flex: 1;
+  display: grid;
+  gap: 10px;
+  border-radius: 12px;
+  padding: 20px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  text-align: left;
+}
+.ac-pipeline svg {
+  position: absolute;
+  right: -18px;
+  top: 50%;
+}
+.ac-pipeline button:last-child svg {
+  display: none;
+}
+.ac-node-note,
+.ac-check,
+.ac-essay {
+  display: grid;
+  gap: 15px;
+  padding: 26px;
+  background: var(--soft);
+  border-radius: 16px;
+  animation: ac-in 0.3s;
+}
+.ac-check label {
+  font-size: 16px;
+  cursor: pointer;
+}
+.ac-check label input {
+  accent-color: var(--accent);
+  width: 17px;
+  height: 17px;
+}
+.ac-check label input:checked + span {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+.ac-check .ac-meter {
+  max-width: 300px;
+}
+.ac-essay article {
+  display: grid;
+  gap: 9px;
+}
+.ac-essay article + article {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.ac-essay article span {
+  color: var(--accent);
+  font:
+    italic 18px Georgia,
+    serif;
+}
+.ac-essay article p {
+  font-size: 16px;
+  line-height: 2;
+  max-width: 43em;
+}
+@media (max-width: 1090px) {
+  .ac-files {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .ac-shelves {
+    top: 79px;
+  }
+  .ac-template {
+    grid-template-columns: 159px 1fr;
+  }
+  .ac-filmstrip button {
+    padding: 9px;
+  }
+}
+@media (max-width: 790px) {
+  .ac-library {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .ac-shelves {
+    position: relative;
+    top: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px;
+  }
+  .ac-shelves > div {
+    display: none;
+  }
+  .ac-shelves a {
+    padding: 6px 10px;
+    gap: 5px;
+    font-size: 13px;
+  }
+  .ac-shelves a svg {
+    display: none;
+  }
+  .ac-template {
+    grid-template-columns: 1fr;
+  }
+  .ac-filmstrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+  .ac-filmstrip button {
+    font-size: 12px;
+  }
+  .ac-essay,
+  .ac-check,
+  .ac-node-note {
+    padding: 15px;
+  }
+  .ac-pipeline {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .ac-pipeline svg {
+    display: none;
+  }
+  .ac-pipeline button {
+    padding: 12px;
+  }
+  .ac-template-slide h3 {
+    margin: 5% 0 2%;
+  }
+  .ac-template-slide {
+    padding-bottom: 17%;
+  }
+}
+@media (max-width: 520px) {
+  .ac-files {
+    gap: 9px;
+  }
+  .ac-file {
+    padding: 8px;
+  }
+  .ac-file .ac-paper {
+    aspect-ratio: 1.39;
+    padding: 10px;
+  }
+  .ac-file h3 {
+    font-size: 14px;
+  }
+  .ac-file footer {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .ac-file footer .link {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .ac-file p {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .ac-resource {
+    gap: 15px;
+  }
+  .ac-template-slide p {
+    width: 76%;
+  }
+}

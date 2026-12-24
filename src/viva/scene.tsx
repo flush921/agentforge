@@ -262,7 +262,9 @@ export function Scene({
   choose,
   space,
   angle = 'panel',
+  projection = '',
   speaking = false,
+  raised = false,
   still = false,
   report,
   api,
@@ -271,7 +273,9 @@ export function Scene({
   choose: (id: Role) => void
   space?: Space
   angle?: Angle
+  projection?: string
   speaking?: boolean
+  raised?: boolean
   still?: boolean
   report?: (q: Quality) => void
   api?: { current: Stage | null }
@@ -279,13 +283,17 @@ export function Scene({
   const canvas = useRef<HTMLCanvasElement>(null)
   const manager = useRef<Stage | null>(null)
   const [quality, update] = useState<Quality>('loading')
-  const latest = useRef({ role, speaking, angle, choose, report, space })
+  const latest = useRef({ role, speaking, raised, angle, choose, report, space, projection })
   useEffect(() => {
-    latest.current = { role, speaking, angle, choose, report, space }
+    latest.current = { role, speaking, raised, angle, choose, report, space, projection }
     manager.current?.focus(role)
     manager.current?.speak(speaking)
+    manager.current?.raise(raised)
     if (space) manager.current?.display(space)
-  }, [role, speaking, angle, choose, report, space])
+  }, [role, speaking, raised, angle, choose, report, space, projection])
+  useEffect(() => {
+    manager.current?.project(projection)
+  }, [projection])
   useEffect(() => {
     manager.current?.angle(angle)
   }, [angle])
@@ -325,8 +333,10 @@ export function Scene({
         )
         manager.current = scene
         if (api) api.current = scene
+        scene.project(latest.current.projection)
         scene.angle(latest.current.angle)
         scene.speak(latest.current.speaking)
+        scene.raise(latest.current.raised)
       })
       .catch(fail)
     return () => {
@@ -338,17 +348,40 @@ export function Scene({
   }, [still, api])
   return (
     <div className={'live-model model-' + quality}>
-      {(quality !== 'ready' || still) && <SceneDrawing space={space} role={role} choose={choose} />}
+      {(quality !== 'ready' || still) &&
+        (angle === 'audience' ? (
+          <div className="rp-student-silhouette">
+            <svg viewBox="0 0 380 180" aria-label="台上的模拟主讲">
+              <rect width="380" height="180" fill="#165851" />
+              <rect x="128" y="26" width="229" height="125" rx="6" fill="#eee3c8" />
+              <path stroke="#41857f" strokeWidth="7" d="M150 52h126 M150 74h162 M150 96h109" />
+              <ellipse cx="89" cy="128" rx="39" ry="46" fill="#208473" />
+              <circle cx="89" cy="63" r="32" fill="#f6bc91" />
+              <path d="M56 67Q40 10 91 21Q125 18 123 59L100 40Q69 45 56 67" fill="#402820" />
+              <path
+                fill="none"
+                stroke="#38252a"
+                strokeWidth="4"
+                d="M80 60v6m21-6v6m-16 9q6 7 12 0"
+              />
+              <path d="M32 184V123H136V184" fill="#a67441" />
+            </svg>
+          </div>
+        ) : (
+          <SceneDrawing space={space} role={role} choose={choose} />
+        ))}
       {!still && (
         <canvas
           ref={canvas}
           className={quality}
           aria-label={
-            space === 'archive'
-              ? '多模态材料展台'
-              : space === 'atlas'
-                ? '证据图谱模型'
-                : '三维答辩厅，可拖动视角或点选评委'
+            angle === 'audience'
+              ? '评委视角 · 模拟主讲'
+              : space === 'archive'
+                ? '多模态材料展台'
+                : space === 'atlas'
+                  ? '证据图谱模型'
+                  : '三维答辩厅，可拖动视角或点选评委'
           }
         />
       )}

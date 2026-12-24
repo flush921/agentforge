@@ -364,6 +364,7 @@ export function syncLocalSeats(p: Project) {
 }
 
 export function upgradeSample(p: Project) {
+  if (p.issues.some((q) => q.origin === 'model')) return p
   if (p.sample !== 'forge' || !p.issues.some((q) => q.origin === 'example')) return p
   if (p.issues.some((q) => q.id.startsWith('panel-'))) {
     // Keep the original question for past answers. Only update an untouched sample card.

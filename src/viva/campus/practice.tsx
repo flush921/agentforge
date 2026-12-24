@@ -21,19 +21,11 @@ import { stamp } from '@/defense/document'
 import { Face, Empty, Confirm, IconButton, Segments, To, fmt, go, useViva } from '../shared'
 import { VoiceInput } from '../voice'
 import { pathFor } from '../client'
-import {
-  Back,
-  Hero,
-  Missing,
-  SearchBox,
-  Tabs,
-  TakeNote,
-  useCampus,
-  usePageDraft,
-  tagMatch,
-} from './kit'
+import { Back, Missing, SearchBox, Tabs, TakeNote, useCampus, usePageDraft, tagMatch } from './kit'
 import { Bring } from './bring'
 import { Comparison } from './compare'
+import { Speech } from '../speech'
+import { Bench } from './bench'
 
 const paths = [
   ['practice', '题库'],
@@ -208,7 +200,10 @@ function Rehearse({ q }: { q: Exercise }) {
                   <small className="wb-line">题库练习　/　{q.level}</small>
                 </div>
               </div>
-              <span>{q.topic}</span>
+              <div className="row wrap">
+                <span>{q.topic}</span>
+                <Speech role={q.role} text={q.question} />
+              </div>
             </div>
             <h1>{q.question}</h1>
             <div className="row wrap apart">
@@ -225,6 +220,14 @@ function Rehearse({ q }: { q: Exercise }) {
               <h2>我的试答</h2>
               <small>{submitted ? '已保存这次练习' : hint}</small>
             </div>
+            <p className="hint wb-answer-hint">
+              <Lightbulb size={15} />
+              {q.role === 'tech'
+                ? '挑一次点击，顺着输入、处理和结果讲一遍。'
+                : q.role === 'product'
+                  ? '从一个人的具体困境讲起，再说你的方案改变了哪一步。'
+                  : '先说结论，再举一条材料里的例子，最后交代适用范围。'}
+            </p>
             <VoiceInput
               key={q.id}
               append={(v) => write((output.current + v).slice(0, 3000))}
@@ -365,9 +368,9 @@ export function PracticeRoom() {
   const [level, filter] = useState('全部')
   const [query, find] = useState('')
   const q = exercises.find((q) => q.id === item)
-  if (item === 'compare') return <Comparison key={detail} detail={detail} paths={paths} />
+  if (item === 'compare' && detail) return <Comparison key={detail} detail={detail} />
   if (q) return <Rehearse key={q.id} q={q} />
-  if (item && !['again', 'saved', 'history'].includes(item))
+  if (item && !['again', 'saved', 'history', 'compare'].includes(item))
     return <Missing path="practice" label="返回题库" />
   const records = state.campus.practice
   const last = (id: string) => records.find((x) => x.question === id)
@@ -383,27 +386,38 @@ export function PracticeRoom() {
           : true),
   )
   const project = state.projects.find((p) => p.count > 0)
+  const actions = (
+    <>
+      <button
+        className="btn primary"
+        disabled={!list.length && item !== 'history'}
+        onClick={() => {
+          const pool = item === 'history' ? exercises : list
+          go('practice/' + pool[Math.floor(Math.random() * pool.length)]!.id)
+        }}
+      >
+        <Dices size={17} />
+        随机抽一题
+      </button>
+      <a className="btn" href="#/rehearse">
+        路演排练室
+      </a>
+      <To path="replay">回放与推演</To>
+      <To path={project ? pathFor(project.id, 'room') : 'works/featured'}>进入项目答辩厅</To>
+    </>
+  )
   return (
     <div className="wb-space">
-      <Hero
-        motif="mic"
-        label="答辩练习室"
-        title="先用一分钟，把它讲明白"
-        desc="从开场、深挖到临场应变。选一道题试讲，回听录音，再用追问检查自己的思路。"
+      <Bench
+        role={role}
+        choose={(v) => {
+          set(v)
+          find('')
+          filter('全部')
+        }}
       >
-        <button
-          className="btn primary"
-          disabled={!list.length && item !== 'history'}
-          onClick={() => {
-            const pool = item === 'history' ? exercises : list
-            go('practice/' + pool[Math.floor(Math.random() * pool.length)]!.id)
-          }}
-        >
-          <Dices size={17} />
-          随机抽一题
-        </button>
-        <To path={project ? pathFor(project.id, 'room') : 'works/featured'}>进入项目答辩厅</To>
-      </Hero>
+        {actions}
+      </Bench>
       <Tabs
         label="练习记录"
         links={paths}
@@ -416,7 +430,9 @@ export function PracticeRoom() {
           </span>
         }
       />
-      {item === 'history' ? (
+      {item === 'compare' ? (
+        <Comparison />
+      ) : item === 'history' ? (
         records.length ? (
           <div className="wb-two">
             {records.map((r) => (

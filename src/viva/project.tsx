@@ -45,6 +45,7 @@ import { EvidenceGraph } from './graph'
 import { Tasks, TaskForm } from './team'
 import { Report } from './report'
 import { Room } from './room'
+import { ReviewEntry, AccessForm } from './model-session'
 import { Challenge, ModelNote, PreparationView } from './followup'
 import { ChangeHint } from './changes'
 import { useTeamPresence, SyncHint } from './presence'
@@ -249,10 +250,14 @@ function Overview({ active, track }: FocusProps) {
             <MessageCircleQuestion size={17} />
             现场追问
           </button>
-          <a className="btn primary" href={'#/' + pathFor(p.id, 'room', selected?.id)}>
+          <ReviewEntry
+            issue={selected}
+            className="btn primary"
+            href={'#/' + pathFor(p.id, 'room', selected?.id)}
+          >
             <Mic size={17} />
             开始评审
-          </a>
+          </ReviewEntry>
         </div>
       </section>
       <div className="review-columns">
@@ -491,8 +496,8 @@ function TraceDialog() {
 
 function ReviewForm() {
   const { state, run, show, busy } = useViva()
-  const [live, select] = useState(false)
-  const [access, set] = useState('')
+  const [preferred, select] = useState(false)
+  const live = state.gated ? !!state.aiActive : preferred
   return (
     <Modal
       title="设置评审并进入答辩厅"
@@ -504,7 +509,7 @@ function ReviewForm() {
         onSubmit={async (e) => {
           e.preventDefault()
           const focus = String(new FormData(e.currentTarget).get('focus'))
-          const result = await run({ op: 'review', focus, live, access: live ? access : undefined })
+          const result = await run({ op: 'review', focus, live })
           if (result?.project) {
             show(null)
             go(
@@ -517,21 +522,31 @@ function ReviewForm() {
           }
         }}
       >
-        <div className="choice-cards">
-          <button type="button" aria-pressed={!live} onClick={() => select(false)}>
-            <strong>本地评审</strong>
-            <small>片段检索、数据复算和规则提问</small>
-          </button>
-          <button
-            type="button"
-            aria-pressed={live}
-            disabled={!state.live}
-            onClick={() => select(true)}
-          >
-            <strong>AI 深度评审</strong>
-            <small>{state.live ? '三位评委并行核查原文' : '服务端尚未启用模型'}</small>
-          </button>
-        </div>
+        {state.live && state.gated ? (
+          state.aiActive ? (
+            <span className="wb-ai-confirm">
+              {state.speech ? 'DeepSeek' : '在线模型'} · 三位评委现场出题
+            </span>
+          ) : (
+            <AccessForm />
+          )
+        ) : (
+          <div className="choice-cards">
+            <button type="button" aria-pressed={!live} onClick={() => select(false)}>
+              <strong>本地评审</strong>
+              <small>片段检索、数据复算和规则提问</small>
+            </button>
+            <button
+              type="button"
+              aria-pressed={live}
+              disabled={!state.live}
+              onClick={() => select(true)}
+            >
+              <strong>AI 深度评审</strong>
+              <small>{state.live ? '三位评委并行核查原文' : '服务端尚未启用模型'}</small>
+            </button>
+          </div>
+        )}
         <Field label="希望重点核查什么？" desc="选填">
           <textarea
             name="focus"
@@ -540,10 +555,10 @@ function ReviewForm() {
             placeholder="例如，样本数、识别准确率和推广范围是否一致？"
           />
         </Field>
-        {live && <ModelNote access={access} set={set} />}
+        {live && !state.aiActive && <ModelNote />}
         <button className="btn primary" disabled={busy}>
           {busy ? <LoaderCircle size={17} className="spin" /> : <ScanSearch size={18} />}
-          {live ? '同意并进入 AI 答辩' : '开始评审'}
+          {live ? '进入 AI 答辩' : '开始本地评审'}
         </button>
       </form>
     </Modal>

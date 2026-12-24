@@ -13,6 +13,7 @@ import {
   VolumeX,
   LayoutGrid,
   Folders,
+  GraduationCap,
   GalleryVerticalEnd,
   NotebookPen,
   Mic,
@@ -36,11 +37,13 @@ import {
   Notice,
   type Message,
 } from './shared'
-import { initial, request, routeOf } from './client'
+import { initial, request, routeOf, projectTarget } from './client'
 import { createPageStore } from './page-flow'
 import { Login, Help, Profile } from './account'
 import { Home, Projects } from './home'
 import { GlassLight } from './glass-light'
+import { ModelSwitch } from './model-session'
+import { ThemeToggle } from './theme'
 import { LiquidRail } from './liquid-rail'
 import { setSound, soundEnabled, subscribeSound } from './glass-audio'
 import dynamic from 'next/dynamic'
@@ -59,6 +62,7 @@ const mainLinks = [
   ['home', '首页', LayoutGrid],
   ['projects', '项目空间', Folders],
   ['practice', '练习室', Mic],
+  ['academy', '学院', GraduationCap],
   ['notes', '笔记', NotebookPen],
   ['works', '作品展厅', GalleryVerticalEnd],
   ['community', '社区', MessagesSquare],
@@ -89,13 +93,15 @@ function Header() {
   } = useViva()
   const active = route.pid
     ? 'projects'
-    : route.section === 'reviews'
-      ? 'works'
-      : ['people', 'post'].includes(route.section)
-        ? 'community'
-        : route.section === 'inbox'
-          ? 'growth'
-          : route.section
+    : ['stage', 'rehearse', 'replay'].includes(route.section)
+      ? 'practice'
+      : route.section === 'reviews'
+        ? 'works'
+        : ['people', 'post'].includes(route.section)
+          ? 'community'
+          : route.section === 'inbox'
+            ? 'growth'
+            : route.section
   const unread = campus.alerts.filter((x) => x.at > campus.seen).length
   return (
     <header className="topbar wb-site-head">
@@ -122,6 +128,7 @@ function Header() {
           <LiquidRail variant="main" value={active} />
         </nav>
         <div className="account">
+          <ModelSwitch variant="header" />
           <div className="header-tools">
             <IconButton icon={Search} label="全站搜索" onClick={() => go('search')} />
             <a
@@ -133,6 +140,7 @@ function Header() {
               <Bell size={18} />
               {unread > 0 && <b>{unread > 99 ? '99+' : unread}</b>}
             </a>
+            <ThemeToggle />
             <SoundToggle />
             <IconButton icon={CircleHelp} label="使用帮助" onClick={() => show(<Help />)} />
           </div>
@@ -190,6 +198,12 @@ export function Studio() {
     }
     accountBus.current = bus
     bus.onmessage = ({ data }) => {
+      if (data?.type === 'model' && data.actor === latest.current.actor.id) {
+        const updated = { ...latest.current, aiActive: data.enabled === true }
+        latest.current = updated
+        setState(updated)
+        return
+      }
       if (data !== 'changed') return
       clearDrafts(latest.current.actor.id)
       inFlight.current?.abort()
@@ -253,6 +267,13 @@ export function Studio() {
           if (latest.current.actor.id !== result.actor.id) clearDrafts(latest.current.actor.id)
           accountBus.current?.postMessage('changed')
         }
+        if (cmd.op === 'modelAccess') {
+          accountBus.current?.postMessage({
+            type: 'model',
+            actor: result.actor.id,
+            enabled: result.aiActive,
+          })
+        }
         latest.current = result
         setState(result)
         fail('')
@@ -273,6 +294,11 @@ export function Studio() {
           modal(null)
           fail(msg)
           return
+        }
+        if (e instanceof VivaError && e.status === 403 && /授权已过期/.test(msg)) {
+          const reset = { ...latest.current, aiActive: false }
+          latest.current = reset
+          setState(reset)
         }
         if (cmd.op === 'open') {
           if (e instanceof VivaError && e.status === 404 && cmd.pid) {
@@ -324,8 +350,7 @@ export function Studio() {
     window.addEventListener('keydown', quick)
     return () => window.removeEventListener('keydown', quick)
   }, [])
-  const pid =
-    route.pid ?? (route.section === 'works' && route.item === 'publish' ? route.detail : undefined)
+  const pid = projectTarget(route)
   const refresh = useCallback(() => {
     void run({ op: 'open', pid: latest.current.actor.id ? pid : undefined })
   }, [pid, run])
@@ -336,8 +361,7 @@ export function Studio() {
     // 等到地址在水合后稳定，再建立访客会话。
     queueMicrotask(() => {
       const now = routeOf(readHash())
-      const target =
-        now.pid ?? (now.section === 'works' && now.item === 'publish' ? now.detail : undefined)
+      const target = projectTarget(now)
       if (active && pid === target) refresh()
     })
     return () => {
@@ -400,7 +424,7 @@ export function Studio() {
         )}
       </main>
       <footer className="frame footer">
-        <span>问辩 · AI 项目预答辩</span>
+        <span>问辩 · AI 项目答辩与实训</span>
         <span>AdAstra 团队</span>
       </footer>
       <Notice />

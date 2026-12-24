@@ -25,11 +25,13 @@ import { pathFor } from '../client'
 import { Empty, Segments, To, fmt, useViva } from '../shared'
 import { Hero, PostCard, Tabs, postPath } from './kit'
 import { WorkCard } from './works'
+import { Bench } from './bench'
 
 const tabs = [
   ['growth', '成长概览'],
   ['growth/calendar', '活动日历'],
   ['growth/medals', '成就墙'],
+  ['academy/record', '学习足迹'],
   ['growth/answers', '答辩档案'],
   ['growth/saved', '收藏夹'],
 ] as const
@@ -444,6 +446,10 @@ export function GrowthCenter() {
               </a>
             ))}
           </div>
+          <Bench>
+            <To path="academy/record">查看学习足迹</To>
+            <To path="replay">回看项目排练</To>
+          </Bench>
           <div className="wb-two">
             <Calendar events={events} />
             <div className="card wb-panel stack">

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Welcome } from './welcome'
 import {
   ArrowRight,
   Eye,
@@ -37,7 +38,8 @@ export function Login({
   return (
     <Modal title={join ? '创建问辩账号' : '登录问辩'} width={425} onClose={onDismiss}>
       <form
-        className="stack"
+        className="stack host-form"
+        data-visible={visible || undefined}
         onSubmit={async (e) => {
           e.preventDefault()
           const form = new FormData(e.currentTarget)
@@ -60,6 +62,7 @@ export function Login({
           }
         }}
       >
+        <Welcome joining={join} />
         <Segments
           label="账号操作"
           items={[
@@ -241,6 +244,25 @@ export function Help() {
               </h4>
               <p>{text}</p>
             </div>
+          ))}
+        </div>
+        <h3>更多练习方式</h3>
+        <div className="help-grid">
+          {[
+            ['rehearse', '路演排练室', '带着幻灯片试讲。选“我当评委”，向模拟主讲提问。'],
+            ['replay', '回放与推演', '沿时间轴回看发言，选一句原话，尝试另一种回答。'],
+            ['academy', '答辩学院', '读课程，试做随堂练习，到资源库下载路演模板。'],
+            ['academy/trail', '问辩之路', '在山水地图上点选站点，挑战排序、口述和临时打断。'],
+            ['works', '作品展厅', '转动展台体验作品，进入展位和同学交流。'],
+            ['growth', '成长记录', '看练习历史，选一位评委继续练。'],
+          ].map(([path, name, desc]) => (
+            <a key={path} href={'#/' + path} onClick={() => show(null)}>
+              <h4 className="link">
+                {name}
+                <ArrowRight size={14} />
+              </h4>
+              <p>{desc}</p>
+            </a>
           ))}
         </div>
         <h3>三位模拟评委</h3>

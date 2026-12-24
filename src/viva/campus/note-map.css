@@ -20,7 +20,21 @@
 .nm-heading small {
   font-size: 13px;
   color: var(--nm-sub);
-  margin-inline-start: 5px;
+  gap: 5px;
+}
+.nm-emblem {
+  width: 88px;
+  height: 68px;
+  position: relative;
+}
+.nm-emblem .wb-object {
+  width: 110px;
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+}
+.nm-heading .nm-actions {
+  gap: clamp(16px, 2.2vw, 32px);
 }
 .nm-heading .btn {
   flex-shrink: 0;
@@ -31,7 +45,7 @@
 .nm-layout {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(274px, 25vw, 324px);
-  height: clamp(470px, calc(100dvh - 228px), 870px);
+  height: clamp(470px, calc(100dvh - 262px), 870px);
   gap: 16px;
   color: var(--nm-ink);
 }
@@ -637,7 +651,25 @@ html:has(.nm-expanded) {
     flex-wrap: wrap;
   }
 }
+@media (max-width: 970px) {
+  .nm-page .nm-message {
+    display: none;
+  }
+}
 @media (max-width: 660px) {
+  .nm-emblem,
+  .nm-heading .nm-actions > :first-child {
+    display: none;
+  }
+  .nm-heading .nm-actions {
+    gap: 10px;
+  }
+  .nm-heading .nm-actions .link {
+    font-size: 13px;
+  }
+  .nm-heading .nm-actions .btn {
+    padding-inline: 12px;
+  }
   .wb-space.nm-page {
     gap: 12px;
   }
@@ -676,6 +708,23 @@ html:has(.nm-expanded) {
     white-space: nowrap;
   }
   .nm-tip {
+    display: none;
+  }
+}
+@media (max-width: 440px) {
+  .nm-heading .nm-actions > .link {
+    display: none;
+  }
+  .nm-heading .nm-actions > .link:nth-child(2) {
+    display: inline-flex;
+    font-size: 12px;
+  }
+  .nm-page .nm-heading h1 {
+    font-size: 20px;
+  }
+}
+@media (max-width: 362px) {
+  .nm-heading .nm-actions > .link:nth-child(2) {
     display: none;
   }
 }

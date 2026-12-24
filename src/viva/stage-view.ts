@@ -5,4 +5,4 @@ export const qualityLabel = {
   failed: '轻量视图',
 }
 export type Space = 'hall' | 'archive' | 'atlas'
-export type Angle = 'panel' | 'portrait' | 'loft'
+export type Angle = 'panel' | 'portrait' | 'loft' | 'audience'

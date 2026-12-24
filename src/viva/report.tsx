@@ -60,6 +60,11 @@ function Turn({ a, selected }: { a: Answer; selected: boolean }) {
           <small>{stamp(a.duration)}</small>
         </div>
         <p className="prose">{a.body}</p>
+        {active && (
+          <a className="link" href={'#/replay/' + p.id + '/old-' + a.id}>
+            从这里重新回答
+          </a>
+        )}
         {prior && (
           <details className="more">
             <summary>对比上一轮 · {verdicts[prior.status]}</summary>
@@ -143,6 +148,9 @@ export function Report() {
           </p>
         </div>
         <div className="row wrap report-export">
+          <a href={'#/replay/' + p.id} className="btn">
+            回放与推演
+          </a>
           {p.creator === actor.id && (
             <button
               className="btn"

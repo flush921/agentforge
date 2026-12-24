@@ -1,0 +1,170 @@
+.host-form {
+  gap: 14px;
+}
+.host-welcome {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  overflow: hidden;
+  height: 101px;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse at 85% 118%, #ffd5816e, transparent 58%),
+    linear-gradient(120deg, #b9e5da, #eaf8e9 76%);
+  box-shadow: inset 0 2px 3px #ffffffb0;
+}
+.host-welcome:before,
+.host-welcome:after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+}
+.host-welcome:before {
+  width: 77px;
+  height: 77px;
+  top: 12px;
+  left: 11%;
+  border-radius: 100%;
+  background: linear-gradient(#fff3b8, #fffcdf3b);
+  box-shadow:
+    0 0 0 9px #ffffff22,
+    0 0 0 18px #ffffff18;
+}
+.host-welcome:after {
+  inset: 45% -14% -120%;
+  border-radius: 50%;
+  background: #38837653;
+  box-shadow:
+    0 -9px 0 #67c6b740,
+    0 -28px 0 #85b99228;
+  transform: rotate(-8deg);
+}
+.host-figures {
+  display: flex;
+  align-self: end;
+  align-items: end;
+  justify-content: center;
+  width: min(67%, 209px);
+  padding-top: 6px;
+}
+.host-figures > div {
+  position: relative;
+  width: 34%;
+  margin-inline: -0.8%;
+  margin-bottom: -5px;
+  flex-shrink: 0;
+  transform: translateX(var(--look-x, 0px)) rotate(var(--lean, 0deg));
+  transform-origin: bottom;
+  transition: transform 0.38s cubic-bezier(0.15, 0.7, 0.35, 1.2);
+}
+.host-figures > div:nth-child(2) {
+  z-index: 1;
+  width: 39%;
+  transition-duration: 0.23s;
+}
+.host-figures > div:last-child {
+  transition-duration: 0.28s;
+}
+.host-figures svg {
+  display: block;
+}
+.host-gaze {
+  transform: translate(var(--look-x, 0px), var(--look-y, 0px));
+  transition: transform 0.17s ease;
+}
+.host-gaze.gaze-left {
+  transform: translate(calc(-1 * var(--look-x, 0px)), var(--look-y, 0px));
+}
+.host-hand {
+  transform: translate(24px, 75px) rotate(12deg);
+  transform-origin: 24px 95px;
+  transition: transform 0.35s cubic-bezier(0.15, 0.79, 0.34, 1.21);
+}
+.host-figures > div:nth-child(2) .host-hand {
+  transition-delay: 0.055s;
+}
+.host-figures > div:last-child .host-hand {
+  transition-delay: 0.102s;
+}
+.host-greeting {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 20px;
+  line-height: 1.2;
+  color: #155045;
+  background: #fffdf2e6;
+  font-weight: 620;
+  font-size: 13px;
+  box-shadow:
+    0 3px 16px #164b4521,
+    inset 0 1px 1px #fff;
+  white-space: nowrap;
+  transform: translateY(-7px);
+}
+.host-greeting:before {
+  content: '';
+  width: 12px;
+  height: 11px;
+  position: absolute;
+  top: 44%;
+  left: -6px;
+  clip-path: polygon(0 100%, 85% 0, 100% 70%);
+  background: inherit;
+}
+.host-greeting > span {
+  grid-area: 1/1;
+  transition: opacity 0.25s;
+  text-align: center;
+}
+.host-greeting > span + span,
+.host-form:is([data-visible], :has(:is(input[name='password'], input[name='confirm']):focus))
+  .host-greeting
+  > span:first-child {
+  opacity: 0;
+}
+.host-form:is([data-visible], :has(:is(input[name='password'], input[name='confirm']):focus))
+  .host-greeting
+  > span
+  + span {
+  opacity: 1;
+}
+.host-form:is([data-visible], :has(:is(input[name='password'], input[name='confirm']):focus))
+  .host-hand {
+  transform: none;
+}
+.host-form:is([data-visible], :has(:is(input[name='password'], input[name='confirm']):focus))
+  .host-figures
+  > div {
+  transform: translateY(3px);
+}
+html[data-theme='night'] .host-welcome {
+  background: linear-gradient(115deg, #16283b, #224a57);
+  box-shadow: var(--glass-rim);
+}
+@media (max-height: 715px) {
+  .host-welcome {
+    height: 79px;
+  }
+  .host-figures {
+    max-width: 170px;
+  }
+}
+@media (max-height: 510px) {
+  .host-welcome {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .host-figures > div,
+  .host-hand,
+  .host-greeting span,
+  .host-gaze {
+    transition: none;
+  }
+}

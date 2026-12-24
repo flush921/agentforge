@@ -3,20 +3,9 @@ import { ArrowLeftRight, ArrowRight, MessageCircle, Mic, PenLine, RefreshCw } fr
 import { judge } from '@/defense/core'
 import { exercises, type Exercise } from '@/defense/workshop'
 import { Face, Field, Empty, To, Segments, IconButton, useViva, fmt } from '../shared'
-import {
-  Back,
-  Hero,
-  Missing,
-  SearchBox,
-  StartPost,
-  Tabs,
-  TakeNote,
-  tagMatch,
-  usePageDraft,
-} from './kit'
+import { Back, Missing, SearchBox, StartPost, TakeNote, tagMatch, usePageDraft } from './kit'
 import { answerExamples } from './answer-examples'
 
-type Paths = readonly (readonly [string, string])[]
 type Side = { id: string; title: string; body: string; label: string; post?: string }
 function QuestionPair({ q }: { q: Exercise }) {
   const { state, refresh, busy } = useViva()
@@ -171,7 +160,7 @@ function QuestionPair({ q }: { q: Exercise }) {
     </div>
   )
 }
-export function Comparison({ detail, paths }: { detail?: string; paths: Paths }) {
+export function Comparison({ detail }: { detail?: string }) {
   const { state } = useViva()
   const [query, search] = useState('')
   const [kind, set] = useState<'all' | 'answered' | 'posted'>('all')
@@ -193,18 +182,15 @@ export function Comparison({ detail, paths }: { detail?: string; paths: Paths })
     .sort((a, b) => b.publicCount - a.publicCount || b.own - a.own)
   return (
     <div className="wb-space">
-      <Hero
-        motif="talk"
-        title="同一道题，换一种讲法"
-        label="同题对照"
-        desc="把个人试答、情境示范和社区里的公开答法放在一起，听听哪种说法更贴近现场。"
-      >
-        <To path="practice/compare/q22" bold>
-          先看多智能体这题
-        </To>
-        <To path="community/defense">去答辩互助</To>
-      </Hero>
-      <Tabs label="练习分区" links={paths} current="practice/compare" />
+      <div className="row apart wrap">
+        <p className="hint">对照个人试答、情境示范和同学公开的答法，试试换个角度讲。</p>
+        <div className="row wrap">
+          <To path="practice/compare/q22" bold>
+            先看多智能体这题
+          </To>
+          <To path="community/defense">去答辩互助</To>
+        </div>
+      </div>
       <div className="wb-feed-bar">
         <SearchBox value={query} set={search} placeholder="搜索问题、评委或话题" />
         <Segments

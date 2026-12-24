@@ -5,6 +5,10 @@ const pages = [
   'home',
   'projects',
   'practice',
+  'rehearse',
+  'stage',
+  'replay',
+  'academy',
   'notes',
   'works',
   'reviews',
@@ -17,6 +21,37 @@ const pages = [
 ]
 const steps = ['files', 'overview', 'graph', 'room', 'tasks', 'report']
 const sheet = (r: Route) => pages.indexOf(r.pid ? 'projects' : r.section)
+
+// A rail changes the content below it. Keep the live rail, its header and the
+// current reading position in place, including across the two gallery URLs.
+function panel({ section, item = '', detail }: Route) {
+  switch (section) {
+    case 'practice':
+      return !detail && ['', 'compare', 'again', 'saved', 'history'].includes(item) ? section : null
+    case 'notes':
+      return ['', 'books', 'links', 'drafts', 'templates', 'trash'].includes(item) ? section : null
+    case 'works':
+      return ['', 'featured', 'shared', 'mine'].includes(item) ? 'gallery' : null
+    case 'reviews':
+      return ['', 'sent', 'received'].includes(item) ? 'gallery' : null
+    case 'growth':
+      return ['', 'calendar', 'medals', 'answers', 'saved'].includes(item) ? section : null
+    case 'community':
+      return ['', 'defense', 'making', 'campus', 'following', 'mine'].includes(item)
+        ? section
+        : null
+    case 'academy':
+      if (['lesson', 'read'].includes(item)) return item
+      return ['', 'courses', 'library', 'trail', 'record'].includes(item) ? section : null
+    default:
+      return null
+  }
+}
+
+export function withinPanel(before: Route, after: Route) {
+  const area = panel(before)
+  return !!area && area === panel(after)
+}
 
 // A route can be opened by a link or alongside an async project update. Keep
 // React on the current page until the old view has actually been captured.
@@ -56,6 +91,11 @@ function watch(read: () => string, onChange: () => void) {
     if (new URL(e.newURL).hash !== destination) return
     const before = routeOf(read())
     const after = routeOf(destination)
+    if (withinPanel(before, after)) {
+      retire()
+      flushSync(onChange)
+      return
+    }
     const sameProject = !!before.pid && before.pid === after.pid
     const step = sameProject && before.tab !== after.tab
     const page =

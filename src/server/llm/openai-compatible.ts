@@ -128,7 +128,8 @@ export function createLiveClient(env: Env, model?: LanguageModel): LlmClient {
         maxOutputTokens: req.maxOutputTokens,
         abortSignal: req.signal,
         timeout: { totalMs: 45_000 },
-        maxRetries: 1,
+        // One explicit JSON request per turn. Let the speaker choose when to retry.
+        maxRetries: 0,
         providerOptions: {
           llm: { thinking: { type: 'disabled' } },
         },
